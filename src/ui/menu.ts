@@ -1,26 +1,132 @@
-import type { Stats } from "../shared/types";
+import type { ScoreEntry, Stats } from "../shared/types";
+import { LocalBackend } from "../net";
+import { formatTime } from "../game/session";
 import { startScene } from "./menuScene";
-import { beep } from "./audio";
+import { beep, isMuted, toggleMute } from "./audio";
+import { getPlayerName, logoutPlayer, sanitizePlayerName, setPlayerName } from "./player";
 
 export type Mode = "train" | "rush";
 
-/** Početni ekran: animirana scena, AI SKILL bar, dva dugmeta. */
+const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]!));
+
+/** Početni ekran: animirana scena, prijava takmičara, AI SKILL bar, Top 5 lista, dva dugmeta. */
 export function createMenu(onStart: (mode: Mode) => void) {
   const bgCanvas = document.getElementById("bg") as HTMLCanvasElement;
   startScene(bgCanvas);
   const root = document.getElementById("menu")!;
   const bar = document.getElementById("skill-bar")!;
   const pctEl = document.getElementById("skill-pct")!;
+  const rankEl = document.getElementById("skill-rank")!;
+  const runsEl = document.getElementById("stat-runs")!;
   const lapsEl = document.getElementById("laps")!;
+  const samplesEl = document.getElementById("stat-samples")!;
+  const boardEl = document.getElementById("menu-board")!;
+  const boardCard = boardEl.closest<HTMLElement>(".board-card")!;
+  const rushSubEl = document.getElementById("rush-sub")!;
+  const muteBtn = document.getElementById("menu-mute") as HTMLButtonElement;
+  const boardBackend = new LocalBackend();
   const SEGMENTS = 20;
   const cells = Array.from({ length: SEGMENTS }, () => bar.appendChild(document.createElement("i")));
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".btn"));
-  let selected = 0, active = true, fillTimer = 0;
+  let selected = 0, active = true, fillTimer = 0, loadSeq = 0;
+  let lastBoard: ScoreEntry[] = [];
+
+  const boardToggle = document.createElement("button");
+  boardToggle.type = "button";
+  boardToggle.className = "board-toggle";
+  boardToggle.setAttribute("aria-controls", "menu-board");
+  boardCard.querySelector(".board-head")!.appendChild(boardToggle);
+
+  const mobileLayout = window.matchMedia("(max-width: 780px)");
+  function syncBoardToggle() {
+    boardToggle.hidden = !mobileLayout.matches;
+    boardCard.classList.toggle("is-collapsed", mobileLayout.matches);
+    boardToggle.setAttribute("aria-expanded", String(!mobileLayout.matches));
+    boardToggle.textContent = mobileLayout.matches ? "SHOW TOP 5" : "HIDE TOP 5";
+  }
+  mobileLayout.addEventListener("change", syncBoardToggle);
+  syncBoardToggle();
+  boardToggle.addEventListener("click", () => {
+    const expanded = boardToggle.getAttribute("aria-expanded") !== "true";
+    boardToggle.setAttribute("aria-expanded", String(expanded));
+    boardCard.classList.toggle("is-collapsed", !expanded);
+    boardToggle.textContent = expanded ? "HIDE TOP 5" : "SHOW TOP 5";
+  });
+
+  // Bar za prijavu takmičara (ubacuje se iznad .menu-deck)
+  const playerBar = document.createElement("section");
+  playerBar.className = "player-bar";
+  playerBar.innerHTML = `
+    <div class="player-info">
+      <span class="player-label">DRIVER</span>
+      <span class="player-name" id="player-name">GUEST</span>
+      <span class="player-pb hidden" id="player-pb"></span>
+    </div>
+    <form class="player-form" id="player-form" autocomplete="off">
+      <input class="player-input" id="player-input" type="text" maxlength="8" placeholder="NAME..." spellcheck="false" aria-label="Competitor name" />
+      <button type="submit" class="pill pill-btn player-btn-in">LOG IN</button>
+    </form>
+    <button type="button" class="pill pill-btn player-btn-out hidden" id="player-logout">LOG OUT</button>
+  `;
+  root.insertBefore(playerBar, root.querySelector(".menu-deck"));
+
+  const playerNameEl = playerBar.querySelector("#player-name")!;
+  const playerPbEl = playerBar.querySelector("#player-pb")!;
+  const playerForm = playerBar.querySelector("#player-form") as HTMLFormElement;
+  const playerInput = playerBar.querySelector("#player-input") as HTMLInputElement;
+  const logoutBtn = playerBar.querySelector("#player-logout") as HTMLButtonElement;
+
+  function renderMute() {
+    const m = isMuted();
+    muteBtn.textContent = m ? "[M] SFX: OFF" : "[M] SFX: ON";
+    muteBtn.classList.toggle("muted", m);
+  }
+
+  function renderPlayer() {
+    const name = getPlayerName();
+    const logged = name !== null;
+    playerNameEl.textContent = name ?? "GUEST";
+    playerNameEl.classList.toggle("logged", logged);
+    playerForm.classList.toggle("hidden", logged);
+    logoutBtn.classList.toggle("hidden", !logged);
+
+    const pb = logged ? lastBoard.find(e => e.name.toUpperCase() === name) : undefined;
+    if (pb) {
+      playerPbEl.textContent = `PB ${formatTime(pb.lapMs)}`;
+      playerPbEl.classList.remove("hidden");
+    } else {
+      playerPbEl.textContent = "";
+      playerPbEl.classList.add("hidden");
+    }
+  }
 
   function renderSkill(v: number) {
     pctEl.textContent = `${Math.round(v)}%`;
     const on = Math.round((v / 100) * SEGMENTS);
     cells.forEach((c, i) => { c.className = i < on ? (i >= 17 ? "on max" : i >= 12 ? "on hot" : "on") : ""; });
+  }
+
+  function renderRank(skill: number) {
+    if (skill <= 0) { rankEl.textContent = "UNTRAINED"; rankEl.className = "skill-rank"; }
+    else if (skill < 40) { rankEl.textContent = "ROOKIE"; rankEl.className = "skill-rank rookie"; }
+    else if (skill < 75) { rankEl.textContent = "DRIFTER"; rankEl.className = "skill-rank drifter"; }
+    else { rankEl.textContent = "PRO AI"; rankEl.className = "skill-rank pro"; }
+  }
+
+  function renderBoard(entries: ScoreEntry[]) {
+    lastBoard = entries;
+    renderPlayer();
+    if (!entries.length) {
+      boardEl.innerHTML = `<li class="board-empty">NO RECORDS YET<br><span>BE THE FIRST!</span></li>`;
+      return;
+    }
+    const current = getPlayerName();
+    boardEl.innerHTML = entries.slice(0, 5).map((e, i) => {
+      const isMe = current !== null && e.name.toUpperCase() === current;
+      const cls = [i < 3 ? `r${i + 1}` : "", isMe ? "me" : ""].filter(Boolean).join(" ");
+      const you = isMe ? `<em class="you-tag">YOU</em>` : "";
+      return `<li${cls ? ` class="${cls}"` : ""}><span class="b-pos">#${i + 1}</span><span class="b-name">${esc(e.name)}${you}</span><span class="b-time">${formatTime(e.lapMs)}</span></li>`;
+    }).join("");
   }
 
   function select(i: number) {
@@ -35,6 +141,40 @@ export function createMenu(onStart: (mode: Mode) => void) {
     onStart(mode);
   }
 
+  playerInput.addEventListener("input", () => {
+    const clean = sanitizePlayerName(playerInput.value);
+    if (playerInput.value !== clean) playerInput.value = clean;
+    playerInput.classList.remove("invalid");
+  });
+
+  playerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { playerInput.blur(); }
+  });
+
+  playerForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const saved = setPlayerName(playerInput.value);
+    if (!saved) {
+      playerInput.classList.add("invalid");
+      playerInput.focus();
+      beep(220, 0.08);
+      return;
+    }
+    playerInput.value = "";
+    playerInput.blur();
+    beep(880, 0.06); setTimeout(() => beep(1180, 0.08), 70);
+    renderBoard(lastBoard);
+  });
+
+  logoutBtn.addEventListener("click", () => {
+    logoutPlayer();
+    logoutBtn.blur();
+    beep(440, 0.06);
+    renderBoard(lastBoard);
+  });
+
+  muteBtn.addEventListener("click", () => { toggleMute(); renderMute(); beep(720, 0.05); });
+
   buttons.forEach((b, i) => {
     b.addEventListener("mouseenter", () => { if (selected !== i) select(i); });
     b.addEventListener("click", () => start(b.dataset.mode as Mode));
@@ -42,18 +182,36 @@ export function createMenu(onStart: (mode: Mode) => void) {
 
   window.addEventListener("keydown", (e) => {
     if (!active) return;
-    if (["ArrowLeft", "ArrowUp", "a", "w"].includes(e.key)) select(selected - 1);
-    else if (["ArrowRight", "ArrowDown", "d", "s", "Tab"].includes(e.key)) { e.preventDefault(); select(selected + 1); }
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (["ArrowLeft", "ArrowUp", "a", "w", "A", "W"].includes(e.key)) { e.preventDefault(); select(selected - 1); }
+    else if (["ArrowRight", "ArrowDown", "d", "s", "D", "S"].includes(e.key)) { e.preventDefault(); select(selected + 1); }
+    else if (e.target instanceof HTMLElement && e.target.closest("button, a, select")) return;
     else if (e.key === "1") start("train");
     else if (e.key === "2") start("rush");
+    else if ((e.key === "l" || e.key === "L") && getPlayerName() === null) { e.preventDefault(); playerInput.focus(); }
+    else if (e.key === "m" || e.key === "M") { toggleMute(); renderMute(); beep(720, 0.05); }
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); start(buttons[selected].dataset.mode as Mode); }
   });
 
+  renderMute();
+  renderPlayer();
+
   return {
-    show(stats: Stats) {
+    show(stats: Stats, leaderboard?: ScoreEntry[]) {
       active = true;
       root.style.display = ""; bgCanvas.style.display = "";
+      renderMute();
+      renderPlayer();
+      runsEl.textContent = String(stats.runs);
       lapsEl.textContent = String(stats.humanLaps);
+      samplesEl.textContent = stats.samples >= 10000 ? `${(stats.samples / 1000).toFixed(1)}K` : String(stats.samples);
+      renderRank(stats.aiSkill);
+      rushSubEl.textContent = stats.aiSkill > 0 ? "BEAT THE SHADOW AI" : "TIME TRIAL · SET RECORD";
+
+      const seq = ++loadSeq;
+      if (leaderboard) renderBoard(leaderboard);
+      else boardBackend.getLeaderboard(5).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
+
       clearInterval(fillTimer);
       let shown = 0; renderSkill(0);
       fillTimer = window.setInterval(() => {

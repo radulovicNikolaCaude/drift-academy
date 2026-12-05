@@ -12,29 +12,59 @@ export const PALETTE = {
   tire: "#0b0a14",
 };
 
-/** Pixel formula odozgo, nos gleda desno. 18 x 11 piksela, crtano u kodu. */
-export function makeCarSprite(body: string, accent: string, helmet: string): HTMLCanvasElement {
+/** Futuristički leteći brod odozgo, nos gleda desno. 20 x 13 piksela, crtan u kodu. */
+export function makeCarSprite(body: string, accent: string, core: string): HTMLCanvasElement {
   const c = document.createElement("canvas");
-  c.width = 18; c.height = 11;
+  c.width = 20; c.height = 13;
   const g = c.getContext("2d")!;
-  const rect = (x0: number, y0: number, x1: number, y1: number, col: string) => { g.fillStyle = col; g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); };
-  rect(0, 1, 1, 9, "#2a2550");           // zadnje krilo
-  rect(0, 1, 1, 1, accent); rect(0, 9, 1, 9, accent);
-  rect(3, 0, 6, 2, PALETTE.tire);         // zadnji točkovi
-  rect(3, 8, 6, 10, PALETTE.tire);
-  rect(12, 0, 14, 2, PALETTE.tire);       // prednji točkovi
-  rect(12, 8, 14, 10, PALETTE.tire);
-  rect(4, 1, 5, 1, "#3a3560"); rect(4, 9, 5, 9, "#3a3560");
-  rect(2, 4, 15, 6, body);                // šasija
-  rect(5, 3, 10, 3, body); rect(5, 7, 10, 7, body);
-  rect(2, 5, 7, 5, accent);               // traka
-  rect(8, 4, 10, 6, "#1a1733");           // kokpit
-  rect(9, 5, 9, 5, helmet);               // kaciga
-  rect(16, 5, 16, 5, body);               // nos
-  rect(16, 2, 17, 8, "#2a2550");          // prednje krilo
-  rect(17, 2, 17, 2, accent); rect(17, 8, 17, 8, accent);
+  const rect = (x0: number, y0: number, x1: number, y1: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  };
+
+  // Zadnja krila / delta stabilizatori
+  rect(3, 1, 6, 4, "#241f4a");
+  rect(3, 8, 6, 11, "#241f4a");
+  rect(7, 2, 10, 4, body);
+  rect(7, 8, 10, 10, body);
+  rect(4, 3, 9, 4, body);
+  rect(4, 8, 9, 9, body);
+
+  // Neonske ivice krila
+  rect(3, 1, 7, 1, accent);
+  rect(3, 11, 7, 11, accent);
+  rect(8, 2, 11, 2, accent);
+  rect(8, 10, 11, 10, accent);
+
+  // Dvostruki zadnji potisnici (thruster pods)
+  rect(1, 3, 4, 4, "#352f66");
+  rect(1, 8, 4, 9, "#352f66");
+  rect(0, 3, 1, 4, core);   // levi izduv (gornji)
+  rect(0, 8, 1, 9, core);   // levi izduv (donji)
+
+  // Centralni trup broda i šiljati nos
+  rect(2, 5, 16, 7, body);
+  rect(5, 5, 14, 5, accent); // gornja svetlija linija trupa
+  rect(17, 5, 17, 7, body);
+  rect(18, 6, 19, 6, accent); // vrh nosa
+
+  // Prednja energetska zakrilca (canards)
+  rect(14, 4, 16, 4, "#352f66");
+  rect(14, 8, 16, 8, "#352f66");
+  rect(16, 4, 16, 4, accent);
+  rect(16, 8, 16, 8, accent);
+
+  // Kokpit i energetsko jezgro
+  rect(9, 5, 13, 7, "#141030");
+  rect(10, 6, 12, 6, core);
+  rect(11, 5, 12, 5, PALETTE.white); // odsjaj stakla
+
+  // Centralni izduvni kanal
+  rect(1, 5, 2, 7, "#1f1b42");
+  rect(1, 6, 1, 6, core);
+
   return c;
 }
 
-export const PLAYER_SPRITE = () => makeCarSprite(PALETTE.pink, PALETTE.white, PALETTE.yellow);
+export const PLAYER_SPRITE = () => makeCarSprite(PALETTE.pink, PALETTE.cyan, PALETTE.yellow);
 export const AI_SPRITE = () => makeCarSprite(PALETTE.cyan, PALETTE.white, PALETTE.white);

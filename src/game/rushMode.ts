@@ -37,14 +37,25 @@ export async function playRush(track: Track, renderer: Renderer, brain: Brain, b
 function enterName(head: string): Promise<string> {
   return new Promise(res => {
     let name = "";
-    const draw = () => showPanel(`${head}<p>ENTER YOUR NAME</p><p class="name">${(name + "___").slice(0, 3)}</p><p class="hint">A-Z, ENTER OK</p>`);
-    draw();
-    const k = (e: KeyboardEvent) => {
-      if (/^[a-z0-9]$/i.test(e.key) && name.length < 3) { name += e.key.toUpperCase(); beep(660, 0.04); }
-      else if (e.key === "Backspace") name = name.slice(0, -1);
-      else if (e.key === "Enter" && name.length > 0) { window.removeEventListener("keydown", k); res(name); return; }
-      draw();
+    let input: HTMLInputElement;
+    let submit: HTMLButtonElement;
+    const finish = () => {
+      if (name.length > 0) res(name);
     };
-    setTimeout(() => window.addEventListener("keydown", k), 300);
+    showPanel(`${head}<p>ENTER YOUR NAME</p><p class="name"><input class="name-input" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="3" aria-label="ENTER THREE LETTER NAME"></p><button class="name-submit" type="button">OK</button><p class="hint">A-Z, ENTER OK</p>`);
+    input = document.querySelector<HTMLInputElement>("#panel .name-input")!;
+    submit = document.querySelector<HTMLButtonElement>("#panel .name-submit")!;
+    submit.disabled = true;
+    input.addEventListener("input", () => {
+      name = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
+      input.value = name;
+      submit.disabled = name.length === 0;
+      if (name.length > 0) beep(660, 0.04);
+    });
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter" && name.length > 0) { e.preventDefault(); finish(); }
+    });
+    submit.addEventListener("click", finish);
+    input.focus();
   });
 }

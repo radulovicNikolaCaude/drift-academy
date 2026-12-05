@@ -112,7 +112,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       } else {
         acc += fdt;
         while (acc >= dt && !done) {
-          pc = input.read(dt);
+          pc = input.read(dt, player);
           physicsStep();
           acc -= dt;
         }

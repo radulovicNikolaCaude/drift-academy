@@ -3,6 +3,7 @@ import type { Track } from "../physics";
 import type { Renderer } from "../ui/render";
 import { hidePanel, showPanel, waitForEnter } from "../ui/hud";
 import { beep } from "../ui/audio";
+import { getPlayerName } from "../ui/player";
 import { formatTime, runSession } from "./session";
 
 /** TRAIN FORMULA: 2 kruga, vožnja se snima, AI uči posle svake vožnje. */
@@ -13,8 +14,9 @@ export async function playTrain(track: Track, renderer: Renderer, brain: Brain) 
     showPanel(`<h2>RUN TOO SHORT</h2><p>DRIVE AT LEAST A BIT OF THE LAP<br>SO THE AI CAN LEARN</p><p class="hint">ENTER: MENU</p>`);
     await waitForEnter(); hidePanel(); return;
   }
+  const driver = getPlayerName() ?? "DRIVER";
   const laps = res.lapTimesMs.map((t, i) => `<li>LAP ${i + 1} <b>${formatTime(t)}</b></li>`).join("");
-  const head = `<h2>THANKS, DRIVER!</h2><ul class="laps">${laps}</ul>
+  const head = `<h2>THANKS, ${driver}!</h2><ul class="laps">${laps}</ul>
     <p>RECORDED <b>${run.samples.length}</b> MOMENTS &middot; OFF TRACK <b>${run.offTrackCount}x</b></p>`;
   showPanel(`${head}<p class="train">SAVING YOUR DRIVING...</p>`);
 

@@ -15,6 +15,7 @@
       <span class="pill eyebrow">&#9733; BOOTH EDITION &#9733;</span>
       <div class="menu-actions">
         <button type="button" class="pill pill-btn" id="menu-mute">[M] SFX: ON</button>
+        <button type="button" class="pill pill-btn" id="menu-share" aria-label="SHOW GAME QR CODE">QR</button>
         <a class="pill pill-btn" href="#admin">ADMIN</a>
       </div>
     </div>
@@ -25,9 +26,9 @@
     </header>
 
     <section class="menu-deck">
-      <div class="panel-box skill">
+      <div class="panel-box skill" id="skill-card" role="button" tabindex="0" aria-expanded="false" aria-label="AI BRAIN, CLICK TO EXPAND DETAILS">
         <div class="skill-head">
-          <span>AI BRAIN</span>
+          <span class="skill-title">AI BRAIN <span class="skill-action-hint" id="skill-action-hint">CLICK TO EXPAND</span></span>
           <span class="skill-right">
             <span class="skill-rank" id="skill-rank">UNTRAINED</span>
             <span id="skill-pct">0%</span>
@@ -42,9 +43,9 @@
         </div>
       </div>
 
-      <div class="panel-box board-card">
+      <div class="panel-box board-card" id="board-card" role="button" tabindex="0" aria-expanded="false" aria-label="TOP LAPS, CLICK TO EXPAND LEADERBOARD">
         <div class="board-head">
-          <span>TOP LAPS</span>
+          <span class="board-title">TOP LAPS <span class="board-action-hint" id="board-action-hint">CLICK TO EXPAND</span></span>
           <span class="board-tag">RUSH</span>
         </div>
         <ol class="menu-board" id="menu-board">
@@ -106,8 +107,9 @@
           <div class="tele-row"><span>RCS</span><i class="tele-bar rcs"><em id="tele-rcs"></em></i></div>
         </div>
         <div id="hud-center" class="hud-center"></div>
+        <button id="hud-reset" class="hud-reset hidden" type="button" aria-label="RESET RACE">RESET</button>
         <div id="hud-off" class="hud-off">OUT OF ENERGY FIELD!</div>
-        <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; M SFX &nbsp; ESC QUIT</div>
+        <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; <span id="hud-sfx">M SFX ON</span> &nbsp; ESC QUIT</div>
       </div>
       <div id="panel" class="panel hidden"></div>
     </div>

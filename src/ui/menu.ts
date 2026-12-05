@@ -4,6 +4,7 @@ import { formatTime } from "../game/session";
 import { startScene } from "./menuScene";
 import { beep, isMuted, toggleMute } from "./audio";
 import { getPlayerName, logoutPlayer, sanitizePlayerName, setPlayerName } from "./player";
+import * as QRCode from "qrcode";
 
 export type Mode = "train" | "rush";
 
@@ -21,36 +22,137 @@ export function createMenu(onStart: (mode: Mode) => void) {
   const lapsEl = document.getElementById("laps")!;
   const samplesEl = document.getElementById("stat-samples")!;
   const boardEl = document.getElementById("menu-board")!;
-  const boardCard = boardEl.closest<HTMLElement>(".board-card")!;
+  const boardCard = document.getElementById("board-card")!;
+  const boardActionHint = document.getElementById("board-action-hint")!;
+  const skillCard = document.getElementById("skill-card")!;
+  const skillActionHint = document.getElementById("skill-action-hint")!;
+  const deck = document.querySelector<HTMLElement>(".menu-deck")!;
   const rushSubEl = document.getElementById("rush-sub")!;
   const muteBtn = document.getElementById("menu-mute") as HTMLButtonElement;
+  const shareBtn = document.getElementById("menu-share") as HTMLButtonElement;
   const boardBackend = new LocalBackend();
+  const shareDialog = document.createElement("dialog");
+  shareDialog.className = "qr-dialog";
+  shareDialog.setAttribute("aria-labelledby", "qr-title");
+  shareDialog.innerHTML = `
+    <div class="qr-content">
+      <button type="button" class="qr-close" id="qr-close" aria-label="CLOSE QR CODE">X</button>
+      <h2 id="qr-title">PLAY ON YOUR PHONE</h2>
+      <p class="qr-instructions">SCAN THIS CODE TO OPEN THE GAME</p>
+      <canvas id="game-qr" role="img" aria-label="QR CODE LINK TO THE GAME"></canvas>
+      <p class="qr-local-warning" id="qr-local-warning" hidden>LOCALHOST ONLY WORKS ON THIS PC. USE THE NETWORK ADDRESS AND PORT SHOWN IN THE DEV SERVER TERMINAL.</p>
+      <label class="qr-url-label" for="qr-url">GAME ADDRESS</label>
+      <input id="qr-url" class="qr-url" type="url" autocomplete="url" spellcheck="false" aria-label="Game address for QR code" />
+      <div class="qr-actions">
+        <button type="button" class="pill pill-btn" id="qr-update">UPDATE QR</button>
+        <button type="button" class="pill pill-btn" id="qr-copy">COPY LINK</button>
+      </div>
+      <p class="qr-status" id="qr-status" role="status" aria-live="polite"></p>
+    </div>`;
+  document.body.append(shareDialog);
+  const qrCanvas = shareDialog.querySelector<HTMLCanvasElement>("#game-qr")!;
+  const qrUrl = shareDialog.querySelector<HTMLInputElement>("#qr-url")!;
+  const qrWarning = shareDialog.querySelector<HTMLElement>("#qr-local-warning")!;
+  const qrStatus = shareDialog.querySelector<HTMLElement>("#qr-status")!;
+  let qrRenderId = 0;
+
+  async function renderQr() {
+    let url: URL;
+    try { url = new URL(qrUrl.value.trim()); }
+    catch { qrStatus.textContent = "ENTER A VALID GAME ADDRESS."; return; }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      qrStatus.textContent = "USE AN HTTP OR HTTPS GAME ADDRESS.";
+      return;
+    }
+
+    const renderId = ++qrRenderId;
+    try {
+      await QRCode.toCanvas(qrCanvas, url.href, {
+        width: 240, margin: 2, errorCorrectionLevel: "M",
+        color: { dark: "#07061a", light: "#f4f1ff" },
+      });
+      if (renderId !== qrRenderId) return;
+      const hostname = url.hostname.toLowerCase();
+      const localOnly = hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "::1" || hostname === "[::1]" || hostname.startsWith("127.");
+      qrWarning.hidden = !localOnly;
+      qrStatus.textContent = localOnly ? "REPLACE LOCALHOST WITH THE PC'S NETWORK ADDRESS." : "READY TO SCAN.";
+    } catch {
+      qrStatus.textContent = "COULD NOT GENERATE THE QR CODE.";
+    }
+  }
+
+  shareBtn.addEventListener("click", () => {
+    const url = new URL(location.href);
+    url.hash = "";
+    qrUrl.value = url.href;
+    qrStatus.textContent = "GENERATING QR CODE...";
+    shareDialog.showModal();
+    void renderQr();
+  });
+  shareDialog.querySelector("#qr-close")!.addEventListener("click", () => shareDialog.close());
+  shareDialog.querySelector("#qr-update")!.addEventListener("click", () => { void renderQr(); });
+  shareDialog.querySelector("#qr-copy")!.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(qrUrl.value);
+      qrStatus.textContent = "GAME LINK COPIED.";
+    } catch {
+      qrUrl.focus();
+      qrUrl.select();
+      qrStatus.textContent = "SELECTED — COPY THE GAME LINK.";
+    }
+  });
+  shareDialog.addEventListener("click", event => {
+    if (event.target === shareDialog) shareDialog.close();
+  });
+  shareDialog.addEventListener("close", () => shareBtn.focus());
   const SEGMENTS = 20;
   const cells = Array.from({ length: SEGMENTS }, () => bar.appendChild(document.createElement("i")));
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".btn"));
   let selected = 0, active = true, fillTimer = 0, loadSeq = 0;
   let lastBoard: ScoreEntry[] = [];
 
-  const boardToggle = document.createElement("button");
-  boardToggle.type = "button";
-  boardToggle.className = "board-toggle";
-  boardToggle.setAttribute("aria-controls", "menu-board");
-  boardCard.querySelector(".board-head")!.appendChild(boardToggle);
-
-  const mobileLayout = window.matchMedia("(max-width: 780px)");
-  function syncBoardToggle() {
-    boardToggle.hidden = !mobileLayout.matches;
-    boardCard.classList.toggle("is-collapsed", mobileLayout.matches);
-    boardToggle.setAttribute("aria-expanded", String(!mobileLayout.matches));
-    boardToggle.textContent = mobileLayout.matches ? "SHOW TOP 5" : "HIDE TOP 5";
+  function setSkillExpanded(expanded: boolean) {
+    skillCard.classList.toggle("is-expanded", expanded);
+    deck.classList.toggle("has-expanded-skill", expanded);
+    root.classList.toggle("menu-expanded", expanded || boardCard.getAttribute("aria-expanded") === "true");
+    skillCard.setAttribute("aria-expanded", String(expanded));
+    skillCard.setAttribute("aria-label", expanded ? "AI BRAIN, CLICK TO CLOSE DETAILS" : "AI BRAIN, CLICK TO EXPAND DETAILS");
+    skillActionHint.textContent = expanded ? "CLICK TO CLOSE" : "CLICK TO EXPAND";
   }
-  mobileLayout.addEventListener("change", syncBoardToggle);
-  syncBoardToggle();
-  boardToggle.addEventListener("click", () => {
-    const expanded = boardToggle.getAttribute("aria-expanded") !== "true";
-    boardToggle.setAttribute("aria-expanded", String(expanded));
-    boardCard.classList.toggle("is-collapsed", !expanded);
-    boardToggle.textContent = expanded ? "HIDE TOP 5" : "SHOW TOP 5";
+
+  function toggleSkill() {
+    setSkillExpanded(skillCard.getAttribute("aria-expanded") !== "true");
+  }
+
+  skillCard.addEventListener("click", toggleSkill);
+  skillCard.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleSkill();
+    }
+  });
+
+  function setBoardExpanded(expanded: boolean) {
+    boardCard.classList.toggle("is-expanded", expanded);
+    root.classList.toggle("menu-expanded", expanded || skillCard.getAttribute("aria-expanded") === "true");
+    boardCard.setAttribute("aria-expanded", String(expanded));
+    boardCard.setAttribute("aria-label", expanded ? "TOP LAPS, CLICK TO CLOSE LEADERBOARD" : "TOP LAPS, CLICK TO EXPAND LEADERBOARD");
+    boardActionHint.textContent = expanded ? "CLICK TO CLOSE" : "CLICK TO EXPAND";
+    renderBoard(lastBoard);
+  }
+
+  function toggleBoard() {
+    setBoardExpanded(boardCard.getAttribute("aria-expanded") !== "true");
+  }
+
+  boardCard.addEventListener("click", toggleBoard);
+  boardCard.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleBoard();
+    }
   });
 
   // Bar za prijavu takmičara (ubacuje se iznad .menu-deck)
@@ -121,7 +223,8 @@ export function createMenu(onStart: (mode: Mode) => void) {
       return;
     }
     const current = getPlayerName();
-    boardEl.innerHTML = entries.slice(0, 5).map((e, i) => {
+    const visibleEntries = boardCard.classList.contains("is-expanded") ? entries : entries.slice(0, 5);
+    boardEl.innerHTML = visibleEntries.map((e, i) => {
       const isMe = current !== null && e.name.toUpperCase() === current;
       const cls = [i < 3 ? `r${i + 1}` : "", isMe ? "me" : ""].filter(Boolean).join(" ");
       const you = isMe ? `<em class="you-tag">YOU</em>` : "";
@@ -181,8 +284,21 @@ export function createMenu(onStart: (mode: Mode) => void) {
   });
 
   window.addEventListener("keydown", (e) => {
-    if (!active) return;
+    if (!active || shareDialog.open) return;
+    if (e.key === "Escape") {
+      if (skillCard.getAttribute("aria-expanded") === "true") {
+        setSkillExpanded(false);
+        skillCard.focus();
+        return;
+      }
+      if (boardCard.getAttribute("aria-expanded") === "true") {
+        setBoardExpanded(false);
+        boardCard.focus();
+        return;
+      }
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.target instanceof HTMLElement && e.target.closest("[role='button']")) return;
     if (["ArrowLeft", "ArrowUp", "a", "w", "A", "W"].includes(e.key)) { e.preventDefault(); select(selected - 1); }
     else if (["ArrowRight", "ArrowDown", "d", "s", "D", "S"].includes(e.key)) { e.preventDefault(); select(selected + 1); }
     else if (e.target instanceof HTMLElement && e.target.closest("button, a, select")) return;
@@ -210,7 +326,7 @@ export function createMenu(onStart: (mode: Mode) => void) {
 
       const seq = ++loadSeq;
       if (leaderboard) renderBoard(leaderboard);
-      else boardBackend.getLeaderboard(5).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
+      else boardBackend.getLeaderboard(100).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
 
       clearInterval(fillTimer);
       let shown = 0; renderSkill(0);

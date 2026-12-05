@@ -4,11 +4,25 @@ type P = { x: number; y: number };
 
 // Centralna linija staze (kontrolne tačke, zatvorena petlja, smer kazaljke).
 // Menjaj ove tačke da dobiješ drugu stazu.
-export const DEFAULT_TRACK_POINTS: P[] = [
-  { x: 95, y: 52 }, { x: 210, y: 42 }, { x: 330, y: 48 }, { x: 420, y: 62 },
-  { x: 448, y: 125 }, { x: 418, y: 205 }, { x: 345, y: 222 }, { x: 300, y: 175 },
-  { x: 245, y: 150 }, { x: 190, y: 190 }, { x: 140, y: 228 }, { x: 62, y: 210 },
-  { x: 40, y: 135 },
+export const DEFAULT_TRACK_POINTS = [
+  { x: 150, y: 36 },
+  { x: 230, y: 38 },
+  { x: 310, y: 36 },
+  { x: 390, y: 36 },
+  { x: 432, y: 41 },
+  { x: 455, y: 68 },
+  { x: 463, y: 130 },
+  { x: 455, y: 192 },
+  { x: 432, y: 219 },
+  { x: 390, y: 224 },
+  { x: 315, y: 224 },
+  { x: 260, y: 199 },
+  { x: 188, y: 238 },
+  { x: 130, y: 226 },
+  { x: 72, y: 208 },
+  { x: 36, y: 160 },
+  { x: 36, y: 104 },
+  { x: 72, y: 52 },
 ];
 
 export class Track {
@@ -34,7 +48,7 @@ export class Track {
       }
     }
     this.n = this.pts.length;
-    this.startIndex = Math.floor(per * 1.5); // sredina gornjeg pravca
+    this.startIndex = Math.floor(per*0.9); // sredina gornjeg pravca
     // Rasterizuj stazu u mrežu (za senzore i proveru "na stazi")
     this.grid = new Uint8Array(WORLD_W * WORLD_H);
     const r = this.halfWidth, r2 = r * r;

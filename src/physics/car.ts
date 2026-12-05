@@ -5,7 +5,7 @@ import type { Track } from "./track";
 export const CAR = {
   accel: 140,        // px/s^2 gas
   brake: 260,        // px/s^2 kočnica
-  reverseAccel: 60,
+  reverseAccel: 70,
   maxSpeed: 175,
   drag: 0.55,        // otpor vazduha (na stazi)
   grassDrag: 2.6,    // van staze mnogo sporije
@@ -66,7 +66,6 @@ export function stepCar(car: CarState, c: Controls, track: Track, dt: number): v
   const M = 6;
   if (car.x < M || car.x > WORLD_W - M) { car.x = Math.max(M, Math.min(WORLD_W - M, car.x)); car.vx *= -0.3; car.vy *= 0.5; }
   if (car.y < M || car.y > WORLD_H - M) { car.y = Math.max(M, Math.min(WORLD_H - M, car.y)); car.vy *= -0.3; car.vx *= 0.5; }
-
   // --- staza: na stazi / napredak / krugovi ---
   car.onTrack = track.isOnTrack(car.x, car.y);
   const idx = track.nearestIndex(car.x, car.y, car.trackIndex);

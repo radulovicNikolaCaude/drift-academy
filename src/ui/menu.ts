@@ -21,7 +21,11 @@ export function createMenu(onStart: (mode: Mode) => void) {
   const lapsEl = document.getElementById("laps")!;
   const samplesEl = document.getElementById("stat-samples")!;
   const boardEl = document.getElementById("menu-board")!;
-  const boardCard = boardEl.closest<HTMLElement>(".board-card")!;
+  const boardCard = document.getElementById("board-card")!;
+  const boardActionHint = document.getElementById("board-action-hint")!;
+  const skillCard = document.getElementById("skill-card")!;
+  const skillActionHint = document.getElementById("skill-action-hint")!;
+  const deck = document.querySelector<HTMLElement>(".menu-deck")!;
   const rushSubEl = document.getElementById("rush-sub")!;
   const muteBtn = document.getElementById("menu-mute") as HTMLButtonElement;
   const boardBackend = new LocalBackend();
@@ -31,26 +35,48 @@ export function createMenu(onStart: (mode: Mode) => void) {
   let selected = 0, active = true, fillTimer = 0, loadSeq = 0;
   let lastBoard: ScoreEntry[] = [];
 
-  const boardToggle = document.createElement("button");
-  boardToggle.type = "button";
-  boardToggle.className = "board-toggle";
-  boardToggle.setAttribute("aria-controls", "menu-board");
-  boardCard.querySelector(".board-head")!.appendChild(boardToggle);
-
-  const mobileLayout = window.matchMedia("(max-width: 780px)");
-  function syncBoardToggle() {
-    boardToggle.hidden = !mobileLayout.matches;
-    boardCard.classList.toggle("is-collapsed", mobileLayout.matches);
-    boardToggle.setAttribute("aria-expanded", String(!mobileLayout.matches));
-    boardToggle.textContent = mobileLayout.matches ? "SHOW TOP 5" : "HIDE TOP 5";
+  function setSkillExpanded(expanded: boolean) {
+    skillCard.classList.toggle("is-expanded", expanded);
+    deck.classList.toggle("has-expanded-skill", expanded);
+    root.classList.toggle("menu-expanded", expanded || boardCard.getAttribute("aria-expanded") === "true");
+    skillCard.setAttribute("aria-expanded", String(expanded));
+    skillCard.setAttribute("aria-label", expanded ? "AI BRAIN, CLICK TO CLOSE DETAILS" : "AI BRAIN, CLICK TO EXPAND DETAILS");
+    skillActionHint.textContent = expanded ? "CLICK TO CLOSE" : "CLICK TO EXPAND";
   }
-  mobileLayout.addEventListener("change", syncBoardToggle);
-  syncBoardToggle();
-  boardToggle.addEventListener("click", () => {
-    const expanded = boardToggle.getAttribute("aria-expanded") !== "true";
-    boardToggle.setAttribute("aria-expanded", String(expanded));
-    boardCard.classList.toggle("is-collapsed", !expanded);
-    boardToggle.textContent = expanded ? "HIDE TOP 5" : "SHOW TOP 5";
+
+  function toggleSkill() {
+    setSkillExpanded(skillCard.getAttribute("aria-expanded") !== "true");
+  }
+
+  skillCard.addEventListener("click", toggleSkill);
+  skillCard.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleSkill();
+    }
+  });
+
+  function setBoardExpanded(expanded: boolean) {
+    boardCard.classList.toggle("is-expanded", expanded);
+    root.classList.toggle("menu-expanded", expanded || skillCard.getAttribute("aria-expanded") === "true");
+    boardCard.setAttribute("aria-expanded", String(expanded));
+    boardCard.setAttribute("aria-label", expanded ? "TOP LAPS, CLICK TO CLOSE LEADERBOARD" : "TOP LAPS, CLICK TO EXPAND LEADERBOARD");
+    boardActionHint.textContent = expanded ? "CLICK TO CLOSE" : "CLICK TO EXPAND";
+    renderBoard(lastBoard);
+  }
+
+  function toggleBoard() {
+    setBoardExpanded(boardCard.getAttribute("aria-expanded") !== "true");
+  }
+
+  boardCard.addEventListener("click", toggleBoard);
+  boardCard.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleBoard();
+    }
   });
 
   // Bar za prijavu takmičara (ubacuje se iznad .menu-deck)
@@ -121,7 +147,8 @@ export function createMenu(onStart: (mode: Mode) => void) {
       return;
     }
     const current = getPlayerName();
-    boardEl.innerHTML = entries.slice(0, 5).map((e, i) => {
+    const visibleEntries = boardCard.classList.contains("is-expanded") ? entries : entries.slice(0, 5);
+    boardEl.innerHTML = visibleEntries.map((e, i) => {
       const isMe = current !== null && e.name.toUpperCase() === current;
       const cls = [i < 3 ? `r${i + 1}` : "", isMe ? "me" : ""].filter(Boolean).join(" ");
       const you = isMe ? `<em class="you-tag">YOU</em>` : "";
@@ -182,7 +209,20 @@ export function createMenu(onStart: (mode: Mode) => void) {
 
   window.addEventListener("keydown", (e) => {
     if (!active) return;
+    if (e.key === "Escape") {
+      if (skillCard.getAttribute("aria-expanded") === "true") {
+        setSkillExpanded(false);
+        skillCard.focus();
+        return;
+      }
+      if (boardCard.getAttribute("aria-expanded") === "true") {
+        setBoardExpanded(false);
+        boardCard.focus();
+        return;
+      }
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.target instanceof HTMLElement && e.target.closest("[role='button']")) return;
     if (["ArrowLeft", "ArrowUp", "a", "w", "A", "W"].includes(e.key)) { e.preventDefault(); select(selected - 1); }
     else if (["ArrowRight", "ArrowDown", "d", "s", "D", "S"].includes(e.key)) { e.preventDefault(); select(selected + 1); }
     else if (e.target instanceof HTMLElement && e.target.closest("button, a, select")) return;
@@ -210,7 +250,7 @@ export function createMenu(onStart: (mode: Mode) => void) {
 
       const seq = ++loadSeq;
       if (leaderboard) renderBoard(leaderboard);
-      else boardBackend.getLeaderboard(5).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
+      else boardBackend.getLeaderboard(100).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
 
       clearInterval(fillTimer);
       let shown = 0; renderSkill(0);

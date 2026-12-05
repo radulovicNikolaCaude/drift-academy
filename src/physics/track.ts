@@ -18,7 +18,8 @@ export class Track {
   readonly n: number;
   readonly startIndex: number;     // start/cilj linija (na pravcu)
 
-  constructor(control: P[] = DEFAULT_TRACK_POINTS, width = 30, samples = 600) {
+  // širina 40 (bilo 30): ljudi su na 30 izletali 20-50% vremena; najuži razmak delova staze je ~71 px, pa se ne spajaju
+  constructor(control: P[] = DEFAULT_TRACK_POINTS, width = 40, samples = 600) {
     this.halfWidth = width / 2;
     // Catmull-Rom spline kroz kontrolne tačke
     const m = control.length;

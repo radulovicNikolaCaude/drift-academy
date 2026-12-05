@@ -1,4 +1,5 @@
 import { WORLD_H, WORLD_W } from "../shared/types";
+import { CAR_LENGTH, CAR_WIDTH } from "./car";
 
 type P = { x: number; y: number };
 
@@ -75,11 +76,35 @@ export class Track {
     return Math.atan2(b.y - a.y, b.x - a.x);
   }
 
-  /** Startna pozicija: start linija, okrenut niz stazu, malo pomeren u stranu (lane -1..1). */
+  /** Startna pozicija iza linije, okrenuta niz stazu i pomerena po traci (lane -1..1). */
   startPose(lane = 0) {
-    const i = (this.startIndex - 12 + this.n) % this.n; // malo iza linije
-    const p = this.pts[i], h = this.tangent(i);
+    const p = this.pts[this.startIndex], h = this.tangent(this.startIndex);
+    const fx = Math.cos(h), fy = Math.sin(h), nx = -fy, ny = fx;
     const off = lane * this.halfWidth * 0.45;
-    return { x: p.x - Math.sin(h) * off, y: p.y + Math.cos(h) * off, heading: h };
+    const behind = CAR_LENGTH / 2 + 4;
+    return { x: p.x - fx * behind + nx * off, y: p.y - fy * behind + ny * off, heading: h };
+  }
+
+  /** Proverava da li je ceo auto prešao startno-ciljnu kapiju u smeru staze. */
+  crossedStartLine(previous: P & { heading: number }, current: P & { heading: number }): boolean {
+    const line = this.pts[this.startIndex], h = this.tangent(this.startIndex);
+    const fx = Math.cos(h), fy = Math.sin(h), nx = -fy, ny = fx;
+    const along = (p: P) => (p.x - line.x) * fx + (p.y - line.y) * fy;
+    const across = (p: P) => (p.x - line.x) * nx + (p.y - line.y) * ny;
+    const alongExtent = (heading: number) => {
+      const relative = heading - h;
+      return Math.abs(Math.cos(relative)) * CAR_LENGTH / 2 + Math.abs(Math.sin(relative)) * CAR_WIDTH / 2;
+    };
+    const acrossExtent = (heading: number) => {
+      const relative = heading - h;
+      return Math.abs(Math.sin(relative)) * CAR_LENGTH / 2 + Math.abs(Math.cos(relative)) * CAR_WIDTH / 2;
+    };
+    const previousAlong = along(previous), currentAlong = along(current);
+
+    return previousAlong <= alongExtent(previous.heading)
+      && currentAlong > alongExtent(current.heading)
+      && currentAlong > previousAlong
+      && Math.abs(across(previous)) <= this.halfWidth + acrossExtent(previous.heading)
+      && Math.abs(across(current)) <= this.halfWidth + acrossExtent(current.heading);
   }
 }

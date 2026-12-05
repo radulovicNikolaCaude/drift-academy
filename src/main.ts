@@ -1,4 +1,3 @@
-import "./ui/style.css";
 import { Track } from "./physics";
 import { Brain } from "./ml";
 import { LocalBackend } from "./net";

@@ -47,7 +47,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
     let step = 0, acc = 0, last = performance.now(), countdown = 3.0, raceTime = 0;
     let pc: Controls = NO_CONTROLS, ac: Controls = NO_CONTROLS;
     let lapStart = 0, offCount = 0, wasOn = true, done = false;
-    let aiOff = 0, aiDone: number | null = null, aiDead = false;
+    let aiOff = 0, aiDone: number | null = null, aiDead = false, aiLaps = 0;
     const lapTimes: number[] = [];
     let lastCount = 4;
     const resetButton = document.getElementById("hud-reset") as HTMLButtonElement;
@@ -93,7 +93,9 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       if (step % DECISION_EVERY === 0) {
         if (rec) rec.push(readSensors(player, track), pc, player.onTrack);
       }
+      const previousPlayer = { x: player.x, y: player.y, heading: player.heading };
       stepCar(player, pc, track, dt);
+      const playerCrossedStart = track.crossedStartLine(previousPlayer, player);
       updateDrivingSound(player.speed, pc.steer, player.driftAngle, pc.throttle, pc.brake);
       if (wasOn && !player.onTrack) { offCount++; beep(140, 0.12, 0.05); }
       wasOn = player.onTrack;
@@ -101,15 +103,19 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       // shadow AI
       if (ai && cfg.ai && !aiDead) {
         if (step % DECISION_EVERY === 0) ac = cfg.ai.decide(readSensors(ai, track));
+        const previousAi = { x: ai.x, y: ai.y, heading: ai.heading };
         stepCar(ai, aiDone !== null ? { ...NO_CONTROLS, brake: 1 } : ac, track, dt);
+        if (aiDone === null && track.crossedStartLine(previousAi, ai) && ai.progress >= aiLaps + 1) {
+          aiLaps++;
+          if (aiLaps >= cfg.laps) aiDone = (raceTime + dt) * 1000;
+        }
         aiOff = ai.onTrack ? 0 : aiOff + dt;
         if (aiOff > 1.5) aiDead = true; // AI izleteo; ostaje gde je
-        if (aiDone === null && ai.progress >= cfg.laps) aiDone = (raceTime + dt) * 1000;
       }
 
       step++;
       raceTime += dt;
-      if (Math.floor(player.progress) > lapTimes.length && player.progress > 0) {
+      if (playerCrossedStart && player.progress >= lapTimes.length + 1) {
         lapTimes.push((raceTime - lapStart) * 1000);
         lapStart = raceTime;
         beep(990, 0.1);

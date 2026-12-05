@@ -8,7 +8,8 @@ import { formatTime, runSession } from "./session";
 
 /** TRAIN FORMULA: 2 kruga, vožnja se snima, AI uči posle svake vožnje. */
 export async function playTrain(track: Track, renderer: Renderer, brain: Brain) {
-  const res = await runSession(track, renderer, { mode: "train", laps: 2, timeLimitS: 90, record: true, ai: brain.driver });
+  let res = await runSession(track, renderer, { mode: "train", laps: 2, timeLimitS: 90, record: true, ai: brain.driver });
+  while (res.reset) res = await runSession(track, renderer, { mode: "train", laps: 2, timeLimitS: 90, record: true, ai: brain.driver });
   const run = res.run!;
   if (run.progress < 0.15) {
     showPanel(`<h2>RUN TOO SHORT</h2><p>DRIVE AT LEAST A BIT OF THE LAP<br>SO THE AI CAN LEARN</p><p class="hint">ENTER: MENU</p>`);

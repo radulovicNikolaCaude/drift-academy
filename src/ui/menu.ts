@@ -4,6 +4,7 @@ import { formatTime } from "../game/session";
 import { startScene } from "./menuScene";
 import { beep, isMuted, toggleMute } from "./audio";
 import { getPlayerName, logoutPlayer, sanitizePlayerName, setPlayerName } from "./player";
+import * as QRCode from "qrcode";
 
 export type Mode = "train" | "rush";
 
@@ -28,7 +29,82 @@ export function createMenu(onStart: (mode: Mode) => void) {
   const deck = document.querySelector<HTMLElement>(".menu-deck")!;
   const rushSubEl = document.getElementById("rush-sub")!;
   const muteBtn = document.getElementById("menu-mute") as HTMLButtonElement;
+  const shareBtn = document.getElementById("menu-share") as HTMLButtonElement;
   const boardBackend = new LocalBackend();
+  const shareDialog = document.createElement("dialog");
+  shareDialog.className = "qr-dialog";
+  shareDialog.setAttribute("aria-labelledby", "qr-title");
+  shareDialog.innerHTML = `
+    <div class="qr-content">
+      <button type="button" class="qr-close" id="qr-close" aria-label="CLOSE QR CODE">X</button>
+      <h2 id="qr-title">PLAY ON YOUR PHONE</h2>
+      <p class="qr-instructions">SCAN THIS CODE TO OPEN THE GAME</p>
+      <canvas id="game-qr" role="img" aria-label="QR CODE LINK TO THE GAME"></canvas>
+      <p class="qr-local-warning" id="qr-local-warning" hidden>LOCALHOST ONLY WORKS ON THIS PC. USE THE NETWORK ADDRESS AND PORT SHOWN IN THE DEV SERVER TERMINAL.</p>
+      <label class="qr-url-label" for="qr-url">GAME ADDRESS</label>
+      <input id="qr-url" class="qr-url" type="url" autocomplete="url" spellcheck="false" aria-label="Game address for QR code" />
+      <div class="qr-actions">
+        <button type="button" class="pill pill-btn" id="qr-update">UPDATE QR</button>
+        <button type="button" class="pill pill-btn" id="qr-copy">COPY LINK</button>
+      </div>
+      <p class="qr-status" id="qr-status" role="status" aria-live="polite"></p>
+    </div>`;
+  document.body.append(shareDialog);
+  const qrCanvas = shareDialog.querySelector<HTMLCanvasElement>("#game-qr")!;
+  const qrUrl = shareDialog.querySelector<HTMLInputElement>("#qr-url")!;
+  const qrWarning = shareDialog.querySelector<HTMLElement>("#qr-local-warning")!;
+  const qrStatus = shareDialog.querySelector<HTMLElement>("#qr-status")!;
+  let qrRenderId = 0;
+
+  async function renderQr() {
+    let url: URL;
+    try { url = new URL(qrUrl.value.trim()); }
+    catch { qrStatus.textContent = "ENTER A VALID GAME ADDRESS."; return; }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      qrStatus.textContent = "USE AN HTTP OR HTTPS GAME ADDRESS.";
+      return;
+    }
+
+    const renderId = ++qrRenderId;
+    try {
+      await QRCode.toCanvas(qrCanvas, url.href, {
+        width: 240, margin: 2, errorCorrectionLevel: "M",
+        color: { dark: "#07061a", light: "#f4f1ff" },
+      });
+      if (renderId !== qrRenderId) return;
+      const hostname = url.hostname.toLowerCase();
+      const localOnly = hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "::1" || hostname === "[::1]" || hostname.startsWith("127.");
+      qrWarning.hidden = !localOnly;
+      qrStatus.textContent = localOnly ? "REPLACE LOCALHOST WITH THE PC'S NETWORK ADDRESS." : "READY TO SCAN.";
+    } catch {
+      qrStatus.textContent = "COULD NOT GENERATE THE QR CODE.";
+    }
+  }
+
+  shareBtn.addEventListener("click", () => {
+    const url = new URL(location.href);
+    url.hash = "";
+    qrUrl.value = url.href;
+    qrStatus.textContent = "GENERATING QR CODE...";
+    shareDialog.showModal();
+    void renderQr();
+  });
+  shareDialog.querySelector("#qr-close")!.addEventListener("click", () => shareDialog.close());
+  shareDialog.querySelector("#qr-update")!.addEventListener("click", () => { void renderQr(); });
+  shareDialog.querySelector("#qr-copy")!.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(qrUrl.value);
+      qrStatus.textContent = "GAME LINK COPIED.";
+    } catch {
+      qrUrl.focus();
+      qrUrl.select();
+      qrStatus.textContent = "SELECTED — COPY THE GAME LINK.";
+    }
+  });
+  shareDialog.addEventListener("click", event => {
+    if (event.target === shareDialog) shareDialog.close();
+  });
+  shareDialog.addEventListener("close", () => shareBtn.focus());
   const SEGMENTS = 20;
   const cells = Array.from({ length: SEGMENTS }, () => bar.appendChild(document.createElement("i")));
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".btn"));
@@ -208,7 +284,7 @@ export function createMenu(onStart: (mode: Mode) => void) {
   });
 
   window.addEventListener("keydown", (e) => {
-    if (!active) return;
+    if (!active || shareDialog.open) return;
     if (e.key === "Escape") {
       if (skillCard.getAttribute("aria-expanded") === "true") {
         setSkillExpanded(false);

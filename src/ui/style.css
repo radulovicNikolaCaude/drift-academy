@@ -75,6 +75,25 @@ html, body {
 .pill-btn:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-2px); }
 .pill-btn.muted { border-color: var(--pink); color: var(--pink); }
 
+.qr-dialog {
+  width: min(440px, calc(100vw - 28px)); max-height: min(94vh, 760px); margin: auto;
+  padding: 0; color: var(--white); background: var(--bg); border: 3px solid var(--cyan);
+  box-shadow: 0 0 0 4px #000, 0 0 32px rgba(41,243,255,.35);
+  font: 8px/1.8 "Press Start 2P", monospace;
+}
+.qr-dialog::backdrop { background: rgba(0,0,0,.82); }
+.qr-content { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; text-align: center; }
+.qr-content h2 { padding: 0 18px; color: var(--cyan); font-size: 1.35em; font-weight: normal; }
+.qr-instructions, .qr-status { color: var(--yellow); }
+#game-qr { display: block; width: min(240px, 58vw); height: auto; aspect-ratio: 1; background: var(--white); image-rendering: pixelated; }
+.qr-local-warning { color: var(--pink); font-size: .85em; }
+.qr-url-label { align-self: flex-start; color: var(--dim); }
+.qr-url { width: 100%; padding: 10px; color: var(--white); background: #11102a; border: 2px solid var(--dim); font: 10px/1.5 monospace; user-select: text; }
+.qr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.qr-close { position: absolute; top: 8px; right: 8px; padding: 5px 8px; color: var(--pink); background: transparent; border: 2px solid var(--pink); font: inherit; cursor: pointer; }
+.qr-close:hover { color: var(--bg); background: var(--pink); }
+.qr-status { min-height: 1.8em; }
+
 /* ---------- TITLE ---------- */
 .title-block { text-align: center; }
 .title {
@@ -397,6 +416,14 @@ html, body {
 .tele-bar.brk em { background: var(--pink); }
 .tele-bar.rcs em { background: var(--cyan); }
 .hud-center { position: absolute; top: 38%; width: 100%; text-align: center; font-size: 4em; color: var(--yellow); text-shadow: 4px 4px 0 #000, 0 0 20px rgba(255,210,63,.6); }
+.hud-reset {
+  position: absolute; top: 12%; right: 2%; pointer-events: auto; cursor: pointer;
+  padding: .45em .7em; color: var(--yellow); background: rgba(7,6,26,.82);
+  border: 2px solid var(--yellow); box-shadow: 0 0 0 2px rgba(7,6,26,.85);
+  font: inherit; font-size: .72em; letter-spacing: .08em; text-shadow: 2px 2px 0 #000;
+}
+.hud-reset:hover { color: var(--bg); background: var(--yellow); text-shadow: none; }
+.hud-reset:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; }
 .hud-off { position: absolute; top: 58%; width: 100%; text-align: center; font-size: 1.3em; color: var(--pink); visibility: hidden; animation: blink .4s steps(1) infinite; text-shadow: 3px 3px 0 #000; }
 .hud-keys { position: absolute; bottom: 2.2%; width: 100%; text-align: center; font-size: .62em; color: var(--dim); text-shadow: 2px 2px 0 #000; }
 

@@ -11,7 +11,10 @@ export const hud = {
     $("hud-ai").style.display = hasAI ? "" : "none";
     $("hud-noai").style.display = hasAI ? "none" : "";
     $("hud-rec").style.display = mode === "train" ? "" : "none";
+    hud.setResetVisible(true);
   },
+  setResetVisible(visible: boolean) { $("hud-reset").classList.toggle("hidden", !visible); },
+  setSoundMuted(muted: boolean) { $("hud-sfx").textContent = `M SFX ${muted ? "OFF" : "ON"}`; },
   update(s: { lap: number; time: string; speed: number; offTrack: boolean; aiGap: number | null; samples: number | null }) {
     $("hud-lap").textContent = String(s.lap);
     $("hud-time").textContent = s.time;

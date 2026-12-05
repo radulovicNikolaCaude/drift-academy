@@ -15,6 +15,7 @@
       <span class="pill eyebrow">&#9733; BOOTH EDITION &#9733;</span>
       <div class="menu-actions">
         <button type="button" class="pill pill-btn" id="menu-mute">[M] SFX: ON</button>
+        <button type="button" class="pill pill-btn" id="menu-share" aria-label="SHOW GAME QR CODE">QR</button>
         <a class="pill pill-btn" href="#admin">ADMIN</a>
       </div>
     </div>
@@ -106,8 +107,9 @@
           <div class="tele-row"><span>RCS</span><i class="tele-bar rcs"><em id="tele-rcs"></em></i></div>
         </div>
         <div id="hud-center" class="hud-center"></div>
+        <button id="hud-reset" class="hud-reset hidden" type="button" aria-label="RESET RACE">RESET</button>
         <div id="hud-off" class="hud-off">OUT OF ENERGY FIELD!</div>
-        <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; M SFX &nbsp; ESC QUIT</div>
+        <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; <span id="hud-sfx">M SFX ON</span> &nbsp; ESC QUIT</div>
       </div>
       <div id="panel" class="panel hidden"></div>
     </div>

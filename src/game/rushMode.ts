@@ -12,7 +12,8 @@ const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;"
 
 /** RUSH FORMULA: 3 kruga protiv AI-a, rang lista najboljih krugova. */
 export async function playRush(track: Track, renderer: Renderer, brain: Brain, backend: GameBackend) {
-  const res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });
+  let res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });
+  while (res.reset) res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });
   if (res.aborted || res.lapTimesMs.length === 0) { hidePanel(); return; }
 
   const best = Math.min(...res.lapTimesMs);

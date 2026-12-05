@@ -4,7 +4,7 @@ import { DECISION_EVERY, NO_CONTROLS, PHYSICS_HZ, type CarState, type Controls, 
 import { KeyboardInput } from "../ui/input";
 import { Renderer } from "../ui/render";
 import { AI_SPRITE, PLAYER_SPRITE } from "../ui/sprites";
-import { beep } from "../ui/audio";
+import { beep, isMuted, startDrivingSound, stopDrivingSound, toggleMute, updateDrivingSound } from "../ui/audio";
 import { hud } from "../ui/hud";
 
 export interface SessionConfig {
@@ -17,6 +17,7 @@ export interface SessionConfig {
 
 export interface SessionResult {
   aborted: boolean;
+  reset: boolean;
   run: RunRecord | null;    // snimljena vožnja (samo kad record=true)
   lapTimesMs: number[];
   totalMs: number;
@@ -49,24 +50,40 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
     let aiOff = 0, aiDone: number | null = null, aiDead = false;
     const lapTimes: number[] = [];
     let lastCount = 4;
+    const resetButton = document.getElementById("hud-reset") as HTMLButtonElement;
 
     hud.show(cfg.mode, cfg.laps, !!ai);
+    hud.setSoundMuted(isMuted());
+    startDrivingSound();
 
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") finish(true); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") finish(true);
+      else if (e.key.toLowerCase() === "m" && !e.repeat) {
+        const nowMuted = toggleMute();
+        hud.setSoundMuted(nowMuted);
+        if (!nowMuted) beep(720, 0.05);
+        updateDrivingSound(player.speed, pc.steer, player.driftAngle, pc.throttle, pc.brake);
+      }
+    };
+    const onReset = () => finish(true, true);
     window.addEventListener("keydown", onKey);
+    resetButton.addEventListener("click", onReset);
 
-    function finish(aborted: boolean) {
+    function finish(aborted: boolean, reset = false) {
       if (done) return;
       done = true;
       input.dispose();
       window.removeEventListener("keydown", onKey);
+      resetButton.removeEventListener("click", onReset);
+      hud.setResetVisible(false);
+      stopDrivingSound();
       hud.center("");
       const run = rec ? rec.finish({
         mode: cfg.mode, durationMs: raceTime * 1000, progress: Math.max(0, player.progress),
         lapTimesMs: lapTimes, offTrackCount: offCount,
       }) : null;
       resolve({
-        aborted, run, lapTimesMs: lapTimes, totalMs: raceTime * 1000,
+        aborted, reset, run, lapTimesMs: lapTimes, totalMs: raceTime * 1000,
         finished: lapTimes.length >= cfg.laps, aiTotalMs: aiDone, aiProgress: ai?.progress ?? 0,
       });
     }
@@ -77,6 +94,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
         if (rec) rec.push(readSensors(player, track), pc, player.onTrack);
       }
       stepCar(player, pc, track, dt);
+      updateDrivingSound(player.speed, pc.steer, player.driftAngle, pc.throttle, pc.brake);
       if (wasOn && !player.onTrack) { offCount++; beep(140, 0.12, 0.05); }
       wasOn = player.onTrack;
 

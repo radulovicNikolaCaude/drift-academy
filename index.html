@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRIFT ACADEMY</title>
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div class="scanlines"></div>
+
+  <main id="menu">
+    <header class="title-block">
+      <p class="eyebrow">&#9733; BOOTH EDITION &#9733;</p>
+      <h1 class="title"><span class="t1">DRIFT</span><span class="t2">ACADEMY</span></h1>
+      <p class="subtitle">NEURAL DRIFT TRAINING</p>
+    </header>
+
+    <section class="skill">
+      <div class="skill-head">
+        <span>AI SKILL</span>
+        <span id="skill-pct">0%</span>
+      </div>
+      <div class="skill-bar" id="skill-bar" aria-label="AI skill"></div>
+      <p class="skill-note" id="skill-note">LEARNED FROM <b id="laps">0</b> HUMAN LAPS</p>
+    </section>
+
+    <nav class="buttons">
+      <button class="btn btn-train selected" data-mode="train">
+        <span class="btn-title">TRAIN FORMULA</span>
+        <span class="btn-sub">DRIVE &amp; TEACH THE AI</span>
+      </button>
+      <button class="btn btn-rush" data-mode="rush">
+        <span class="btn-title">RUSH FORMULA</span>
+        <span class="btn-sub">BEAT THE AI LAP RECORD</span>
+      </button>
+    </nav>
+
+    <p class="press-start">ARROWS SELECT &nbsp; ENTER START</p>
+  </main>
+
+  <section id="game" class="hidden">
+    <div class="stage">
+      <canvas id="game-canvas"></canvas>
+      <div class="hud">
+        <div class="hud-top">
+          <span>LAP <b id="hud-lap">1</b>/<span id="hud-laps-total">2</span></span>
+          <span id="hud-mode">TRAIN FORMULA</span>
+          <span><b id="hud-time">00:00.00</b></span>
+        </div>
+        <div class="hud-sub">
+          <span><b id="hud-speed">000</b> KM/H</span>
+          <span id="hud-ai"><i class="dot ai"></i>AI &nbsp;<span id="hud-gap"></span></span>
+          <span id="hud-noai" class="dim">AI NOT TRAINED YET</span>
+          <span id="hud-rec" class="rec">&#9679; REC <b id="hud-samples">0</b></span>
+        </div>
+        <div id="hud-center" class="hud-center"></div>
+        <div id="hud-off" class="hud-off">OFF TRACK!</div>
+        <div class="hud-keys">ARROWS/WASD DRIVE &nbsp; SPACE DRIFT &nbsp; ESC QUIT</div>
+      </div>
+      <div id="panel" class="panel hidden"></div>
+    </div>
+  </section>
+
+  <section id="admin" class="admin hidden"></section>
+
+  <footer class="footer">BUILT WITH JETBRAINS AIR &middot; AI RUNS IN YOUR BROWSER</footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

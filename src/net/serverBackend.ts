@@ -63,6 +63,9 @@ export class ServerBackend implements GameBackend {
 
   async modelVersion() { return (await this.get<Status>("/api/status")).version; }
 
+  async getMaintenance() { return (await this.get<{ on: boolean }>("/api/maintenance")).on; }
+  async setMaintenance(on: boolean) { return (await this.post<{ on: boolean }>("/api/maintenance", { on })).on; }
+
   async shareUrl() {
     try { return (await this.get<{ urls: string[] }>("/api/lan")).urls[0] ?? null; } catch { return null; }
   }

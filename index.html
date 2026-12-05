@@ -18,7 +18,7 @@
       <div class="menu-actions">
         <button type="button" class="pill pill-btn" id="menu-mute">[M] SFX: ON</button>
         <button type="button" class="pill pill-btn" id="menu-share" aria-label="SHOW GAME QR CODE">QR</button>
-        <a class="pill pill-btn" href="#admin">ADMIN</a>
+        <a class="pill pill-btn" id="menu-admin" href="#admin">ADMIN</a>
       </div>
     </div>
 
@@ -59,12 +59,12 @@
     <nav class="buttons">
       <button class="btn btn-train selected" data-mode="train">
         <span class="btn-top"><span class="btn-tag">2 LAPS</span><span class="btn-key">[1]</span></span>
-        <span class="btn-title">TRAIN FORMULA</span>
+        <span class="btn-title">TRAIN JET</span>
         <span class="btn-sub">DRIVE &amp; TEACH THE AI</span>
       </button>
       <button class="btn btn-rush" data-mode="rush">
         <span class="btn-top"><span class="btn-tag">3 LAPS</span><span class="btn-key">[2]</span></span>
-        <span class="btn-title">RUSH FORMULA</span>
+        <span class="btn-title">RUSH JET</span>
         <span class="btn-sub" id="rush-sub">BEAT THE AI LAP RECORD</span>
       </button>
     </nav>
@@ -82,7 +82,7 @@
             <span class="hud-best">BEST <b id="hud-best">--:--.--</b></span>
           </div>
           <div class="hud-group hud-mid">
-            <span id="hud-mode">TRAIN FORMULA</span>
+            <span id="hud-mode">TRAIN JET</span>
             <span class="hud-driver" id="hud-driver">GUEST</span>
           </div>
           <div class="hud-group hud-right">
@@ -101,14 +101,8 @@
             <span id="hud-vis" class="hud-vis">SENSORS ON</span>
           </span>
         </div>
-        <div id="hud-tele" class="hud-tele">
-          <div class="tele-head"><span id="hud-tele-target">SHIP</span><span>LIDAR 7</span></div>
-          <div class="tele-row"><span>STR</span><i class="tele-bar steer"><em id="tele-steer"></em></i></div>
-          <div class="tele-row"><span>THR</span><i class="tele-bar thr"><em id="tele-thr"></em></i></div>
-          <div class="tele-row"><span>BRK</span><i class="tele-bar brk"><em id="tele-brk"></em></i></div>
-          <div class="tele-row"><span>RCS</span><i class="tele-bar rcs"><em id="tele-rcs"></em></i></div>
-        </div>
         <div id="hud-center" class="hud-center"></div>
+        <div id="hud-alert" class="hud-alert hidden" role="alert"></div>
         <button id="hud-reset" class="hud-reset hidden" type="button" aria-label="RESET RACE">RESET</button>
         <div id="hud-off" class="hud-off">OUT OF ENERGY FIELD!</div>
         <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; <span id="hud-sfx">M SFX ON</span> &nbsp; ESC QUIT</div>

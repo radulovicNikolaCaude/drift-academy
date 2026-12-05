@@ -24,4 +24,7 @@ export interface GameBackend {
   modelVersion?(): Promise<number>;
   /** LAN adresa igre za QR kod (npr. http://192.168.1.23:5173/). */
   shareUrl?(): Promise<string | null>;
+  /** Maintenance: kad je uključen, telefoni ne mogu da igraju. Menja ga samo laptop. */
+  getMaintenance?(): Promise<boolean>;
+  setMaintenance?(on: boolean): Promise<boolean>;
 }

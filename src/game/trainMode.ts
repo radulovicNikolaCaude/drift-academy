@@ -6,7 +6,7 @@ import { beep } from "../ui/audio";
 import { getPlayerName } from "../ui/player";
 import { formatTime, runSession } from "./session";
 
-/** TRAIN FORMULA: 2 kruga, vožnja se snima, AI uči posle svake vožnje. */
+/** TRAIN JET: 2 kruga, vožnja se snima, AI uči posle svake vožnje. */
 export async function playTrain(track: Track, renderer: Renderer, brain: Brain) {
   let res = await runSession(track, renderer, { mode: "train", laps: 2, timeLimitS: 90, record: true, ai: brain.driver });
   while (res.reset) res = await runSession(track, renderer, { mode: "train", laps: 2, timeLimitS: 90, record: true, ai: brain.driver });
@@ -23,6 +23,10 @@ export async function playTrain(track: Track, renderer: Renderer, brain: Brain) 
 
   let status = "";
   await brain.addRunAndTrain(run, p => {
+    if (p.phase === "queued") {
+      showPanel(`${head}<p class="up">SENT TO THE AI!</p><p>THE AI IS LEARNING FROM YOUR RUN.<br>WATCH THE AI SKILL IN THE MENU.</p><p class="hint">ENTER: MENU</p>`);
+      beep(660, 0.1);
+    }
     if (p.phase === "data") status = `DATASET: <b>${p.samples}</b> SAMPLES FROM <b>${p.runs}</b> BEST RUNS`;
     if (p.phase === "epoch") {
       const bar = "&#9608;".repeat(p.epoch) + "&#9617;".repeat(p.of - p.epoch);

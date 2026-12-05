@@ -1,5 +1,5 @@
 import { createCar, readSensors, stepCar, type Track } from "../physics";
-import { Recorder } from "../ml";
+import { Recorder, RecoveryHelper } from "../ml";
 import { DECISION_EVERY, NO_CONTROLS, PHYSICS_HZ, type CarState, type Controls, type Driver, type RunRecord } from "../shared/types";
 import { KeyboardInput } from "../ui/input";
 import { Renderer } from "../ui/render";
@@ -47,7 +47,8 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
     let step = 0, acc = 0, last = performance.now(), countdown = 3.0, raceTime = 0;
     let pc: Controls = NO_CONTROLS, ac: Controls = NO_CONTROLS;
     let lapStart = 0, offCount = 0, wasOn = true, done = false;
-    let aiOff = 0, aiDone: number | null = null, aiDead = false, aiLaps = 0;
+    let aiDone: number | null = null, aiDead = false, aiLaps = 0;
+    const aiHelper = new RecoveryHelper(track); // kad AI izleti, polako ga odveze do staze
     const lapTimes: number[] = [];
     let lastCount = 4;
     const resetButton = document.getElementById("hud-reset") as HTMLButtonElement;
@@ -78,6 +79,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       hud.setResetVisible(false);
       stopDrivingSound();
       hud.center("");
+      document.getElementById("hud-alert")?.classList.add("hidden");
       const run = rec ? rec.finish({
         mode: cfg.mode, durationMs: raceTime * 1000, progress: Math.max(0, player.progress),
         lapTimesMs: lapTimes, offTrackCount: offCount,
@@ -104,13 +106,17 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       if (ai && cfg.ai && !aiDead) {
         if (step % DECISION_EVERY === 0) ac = cfg.ai.decide(readSensors(ai, track));
         const previousAi = { x: ai.x, y: ai.y, heading: ai.heading };
-        stepCar(ai, aiDone !== null ? { ...NO_CONTROLS, brake: 1 } : ac, track, dt);
+        // posle cilja AI koči do zaustavljanja i stoji (kočnica iz mesta bi bila rikverc)
+        const aiStop = { ...NO_CONTROLS, brake: ai.speed > 5 ? 1 : 0 };
+        stepCar(ai, aiDone !== null ? aiStop : aiHelper.controls(ai, ac, dt), track, dt);
         if (aiDone === null && track.crossedStartLine(previousAi, ai) && ai.progress >= aiLaps + 1) {
           aiLaps++;
-          if (aiLaps >= cfg.laps) aiDone = (raceTime + dt) * 1000;
+          if (aiLaps >= cfg.laps) {
+            aiDone = (raceTime + dt) * 1000;
+            // AI je stigao prvi: javi igraču, ali on svejedno završava svoj krug
+            if (lapTimes.length < cfg.laps) { hud.alert("YOU LOST TO THE AI!<br><small>FINISH YOUR LAP</small>"); beep(220, 0.25); setTimeout(() => beep(165, 0.35), 220); }
+          }
         }
-        aiOff = ai.onTrack ? 0 : aiOff + dt;
-        if (aiOff > 1.5) aiDead = true; // AI izleteo; ostaje gde je
       }
 
       step++;
@@ -152,7 +158,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       hud.update({
         lap: Math.min(cfg.laps, lapTimes.length + 1), time: fmt(raceTime * 1000),
         speed: Math.round(player.speed), offTrack: !player.onTrack && countdown <= 0,
-        aiGap: ai ? player.progress - ai.progress : null, samples: rec?.count ?? null,
+        aiGap: ai ? player.progress - ai.progress : null, aiWon: aiDone !== null && lapTimes.length < cfg.laps, samples: rec?.count ?? null,
       });
       if (!done) requestAnimationFrame(frame);
     }

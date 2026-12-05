@@ -5,6 +5,8 @@ import { startScene } from "./menuScene";
 import { beep, isMuted, toggleMute } from "./audio";
 import { getPlayerName, logoutPlayer, sanitizePlayerName, setPlayerName } from "./player";
 import * as QRCode from "qrcode";
+import { createBlimp } from "./blimp";
+import { createMenuMascots } from "./fans";
 
 export type Mode = "train" | "rush";
 
@@ -14,6 +16,8 @@ const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;"
 export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) {
   const bgCanvas = document.getElementById("bg") as HTMLCanvasElement;
   startScene(bgCanvas);
+  const blimp = createBlimp(); // cepelin sa JetBrains zastavom iza menija
+  const mascots = createMenuMascots(); // gegajuće IDE ikonice u donjim uglovima
   const root = document.getElementById("menu")!;
   const bar = document.getElementById("skill-bar")!;
   const pctEl = document.getElementById("skill-pct")!;
@@ -340,7 +344,7 @@ export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) 
   return {
     show(stats: Stats, leaderboard?: ScoreEntry[]) {
       active = true;
-      root.style.display = ""; bgCanvas.style.display = "";
+      root.style.display = ""; bgCanvas.style.display = ""; blimp.style.display = ""; mascots.style.display = "";
       renderMute();
       renderPlayer();
       renderCounts(stats);
@@ -360,6 +364,6 @@ export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) 
       clearInterval(pollTimer);
       pollTimer = window.setInterval(() => void poll(), POLL_MS);
     },
-    hide() { active = false; clearInterval(pollTimer); root.style.display = "none"; bgCanvas.style.display = "none"; },
+    hide() { active = false; clearInterval(pollTimer); root.style.display = "none"; bgCanvas.style.display = "none"; blimp.style.display = "none"; mascots.style.display = "none"; },
   };
 }

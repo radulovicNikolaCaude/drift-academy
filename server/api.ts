@@ -1,6 +1,7 @@
 // LAN server za štand: radi unutar "npm run dev" / "npm run preview" (Vite plugin).
 // Svi telefoni na istom Wi-Fi-ju šalju vožnje ovde; laptop trenira AI i čuva jedan zajednički leaderboard.
 import { fork, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -97,6 +98,13 @@ function createApi(root: string) {
     return ips.map(ip => `http://${ip}${port ? `:${port}` : ""}/`);
   }
 
+  // ---- maintenance: kad je uključen, telefoni ne mogu da igraju (laptop može) ----
+  const maintFile = path.join(dataDir, "maintenance.json");
+  const getMaint = () => { try { return JSON.parse(fs.readFileSync(maintFile, "utf8")).on === true; } catch { return false; } };
+  const setMaint = (on: boolean) => fs.writeFileSync(maintFile, JSON.stringify({ on }));
+  /** Zahtev sa samog laptopa (localhost)? */
+  const fromHost = (req: IncomingMessage) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "");
+
   async function status(): Promise<TrainStatus> {
     const st = await store.getStats();
     return { training, progress: training ? progress : null, finished, skill: st.aiSkill, version: store.savedAt(), runs: st.runs };
@@ -109,6 +117,13 @@ function createApi(root: string) {
     try {
       switch (route) {
         case "GET /api/lan": return json(res, 200, { urls: lanUrls(req) });
+        case "GET /api/maintenance": return json(res, 200, { on: getMaint() });
+        case "POST /api/maintenance": {
+          if (!fromHost(req)) return json(res, 403, { error: "host only" });
+          const body = await readBody(req) as { on?: boolean };
+          setMaint(body?.on === true);
+          return json(res, 200, { on: getMaint() });
+        }
         case "GET /api/status": return json(res, 200, await status());
         case "GET /api/stats": return json(res, 200, await store.getStats());
         case "GET /api/runs": return json(res, 200, await store.getRuns());

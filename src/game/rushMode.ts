@@ -10,7 +10,7 @@ import { formatTime, runSession } from "./session";
 const LAPS = 3;
 const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]!));
 
-/** RUSH FORMULA: 3 kruga protiv AI-a, rang lista najboljih krugova. */
+/** RUSH JET: 3 kruga protiv AI-a, rang lista najboljih krugova. */
 export async function playRush(track: Track, renderer: Renderer, brain: Brain, backend: GameBackend) {
   let res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });
   while (res.reset) res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });

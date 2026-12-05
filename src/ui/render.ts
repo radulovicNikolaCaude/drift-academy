@@ -1,6 +1,7 @@
 import { isDrifting, type Track } from "../physics";
 import { WORLD_H, WORLD_W, type CarState } from "../shared/types";
 import { PALETTE } from "./sprites";
+import { FanStands } from "./fans";
 
 export interface DrawCar { car: CarState; sprite: HTMLCanvasElement; alpha: number; smoke: boolean }
 type JetParticle = { x: number; y: number; vx: number; vy: number; life: number; max: number; hot: boolean; rcs?: boolean };
@@ -134,6 +135,7 @@ export class Renderer {
   private nextShoot = 2.5;
   private emitters: { x: number; y: number; phase: number; color: string }[] = [];
   private flowPts: { x: number; y: number; h: number }[] = [];
+  private fans: FanStands;
 
   constructor(private canvas: HTMLCanvasElement, private track: Track) {
     canvas.width = WORLD_W; canvas.height = WORLD_H;
@@ -147,6 +149,11 @@ export class Renderer {
     this.buildSpaceLayer();
     this.buildTrackLayer();
     this.initSpaceEntities();
+    // table navijača su oštre slike u sloju preko canvas-a (iste veličine)
+    const signs = document.createElement("div");
+    signs.className = "fan-signs";
+    canvas.after(signs);
+    this.fans = new FanStands(track, signs);
   }
 
   clearMarks() { this.mctx.clearRect(0, 0, WORLD_W, WORLD_H); this.jets = []; }
@@ -165,10 +172,10 @@ export class Renderer {
         tier,
       });
     }
-    const sprites = [5, 7, 8, 6, 9, 10].map((sz, idx) => makeAsteroidSprite(idx + 1, sz));
-    for (let i = 0; i < 14; i++) {
+    const sprites = [4, 5, 6, 5, 6, 7].map((sz, idx) => makeAsteroidSprite(idx + 1, sz));
+    for (let i = 0; i < 10; i++) {
       const ang = (Math.random() < 0.5 ? 0.25 : 2.8) + (Math.random() - 0.5) * 0.5;
-      const spd = 4 + Math.random() * 7;
+      const spd = 2 + Math.random() * 3; // sporo, mirno plutanje
       this.asteroids.push({
         x: Math.random() * WORLD_W,
         y: Math.random() * WORLD_H,
@@ -460,10 +467,10 @@ export class Renderer {
       this.shooting = {
         x: 60 + Math.random() * 340,
         y: 10 + Math.random() * 80,
-        vx: (Math.random() < 0.5 ? 1 : -1) * (110 + Math.random() * 60),
-        vy: 45 + Math.random() * 40,
+        vx: (Math.random() < 0.5 ? 1 : -1) * (50 + Math.random() * 25), // sporije (bilo 110-170)
+        vy: 20 + Math.random() * 18,
         life: 0,
-        max: 0.45,
+        max: 1.0, // duže traje, pa pređe sličan put
       };
     }
     if (this.shooting) {
@@ -478,7 +485,7 @@ export class Renderer {
         for (let k = 0; k < 5; k++) {
           ctx.globalAlpha = fade * (1 - k * 0.18);
           ctx.fillStyle = k === 0 ? PALETTE.white : PALETTE.cyan;
-          ctx.fillRect(Math.round(sh.x - sh.vx * k * 0.012), Math.round(sh.y - sh.vy * k * 0.012), 1, 1);
+          ctx.fillRect(Math.round(sh.x - sh.vx * k * 0.026), Math.round(sh.y - sh.vy * k * 0.026), 1, 1);
         }
         ctx.globalAlpha = 1;
       }
@@ -519,6 +526,9 @@ export class Renderer {
     ctx.globalAlpha = 1;
 
     ctx.drawImage(this.marks, 0, 0);
+
+    // Navijači (vanzemaljci sa JetBrains IDE tablama) pored staze
+    this.fans.draw(ctx, time, dt, cars.map(d => d.car));
 
     // 6. Leteći brodovi + plamen potisnika
     for (const d of cars) {

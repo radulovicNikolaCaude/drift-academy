@@ -2,15 +2,16 @@ import type { Track } from "../physics";
 import type { GameBackend } from "../net";
 import type { Driver, ModelWeights, RunRecord } from "../shared/types";
 import { AIDriver } from "./aiDriver";
-import { buildDataset } from "./dataset";
+import { buildDataset, DATASET, scoreRun } from "./dataset";
 import { evaluateSkill } from "./evaluate";
-import { createModel, exportWeights, importWeights, trainModel } from "./model";
+import { createModel, exportWeights, importWeights, MODEL, trainModel } from "./model";
 
 export type TrainProgress =
   | { phase: "data"; samples: number; runs: number }
   | { phase: "epoch"; epoch: number; of: number; loss: number }
   | { phase: "eval" }
-  | { phase: "done"; oldSkill: number; newSkill: number; accepted: boolean };
+  | { phase: "done"; oldSkill: number; newSkill: number; accepted: boolean }
+  | { phase: "queued" }; // vožnja poslata laptopu, on trenira u pozadini (igrač ne čeka)
 
 /**
  * Fasada ML modula: ostatak igre priča samo sa Brain-om.
@@ -43,11 +44,14 @@ export class Brain {
     onProgress?.({ phase: "done", oldSkill: old, newSkill: this.skill, accepted: this.skill > old });
   }
 
-  get driver(): Driver | null { return this.weights ? new AIDriver(this.weights) : null; }
+  /** Shadow auto u igri: sa blagim šumom, da ne vozi svaki krug isto. */
+  get driver(): Driver | null { return this.weights ? new AIDriver(this.weights, true) : null; }
   get isTraining() { return this.busy; }
 
   async addRunAndTrain(run: RunRecord, onProgress?: (p: TrainProgress) => void) {
     await this.backend.saveRun(run);
+    // laptop server: trening ide u pozadini, igrač ne čeka; nov AI stiže sam (main.ts proverava verziju)
+    if (this.backend.remoteTrain) { onProgress?.({ phase: "queued" }); return; }
     return this.train(onProgress, false);
   }
 
@@ -62,27 +66,46 @@ export class Brain {
       onProgress?.({ phase: "data", samples: xs.length, runs: runsUsed });
       if (xs.length < 200) { onProgress?.({ phase: "done", oldSkill: this.skill, newSkill: this.skill, accepted: false }); return; }
 
+      // referenca za brzinu: tipičan (medijana) leteći krug vožnji od kojih AI uči, ne rekord
+      const bestRuns = runs.filter(r => r.mode === "train" && r.progress >= DATASET.minProgress)
+        .sort((a, b) => scoreRun(b) - scoreRun(a)).slice(0, DATASET.maxRuns);
+      const laps = bestRuns.flatMap(r => r.lapTimesMs.slice(1)).sort((a, b) => a - b); // prvi krug je sa mesta
+      const refLapMs = laps.length ? laps[Math.floor(laps.length / 2)] : null;
+
       const model = createModel();
       const start = this.latest ?? this.weights;
       if (start) importWeights(model, start); // nastavi od prethodnog znanja
-      await trainModel(model, xs, ys, (epoch, of, loss) => onProgress?.({ phase: "epoch", epoch, of, loss }));
-      const candidate = exportWeights(model);
-      this.latest = candidate;
+
+      // Tokom treninga AI se testira na svakih MODEL.checkEvery epoha i pamti se najbolja verzija
+      // (više šansi za napredak po vožnji; ranije se merio samo kraj treninga).
+      const top = { weights: null as ModelWeights | null, skill: -1 };
+      await trainModel(model, xs, ys, (epoch, of, loss) => {
+        if (epoch % MODEL.checkEvery === 0 || epoch === of) {
+          const w = exportWeights(model);
+          const e = evaluateSkill(new AIDriver(w), this.track, refLapMs);
+          if (e.skill >= top.skill) { top.weights = w; top.skill = e.skill; }
+        }
+        onProgress?.({ phase: "epoch", epoch, of, loss });
+      });
+      this.latest = exportWeights(model); // sledeći trening nastavlja od kraja ovog
       model.dispose();
+      const candidate = top.weights!;
 
       onProgress?.({ phase: "eval" });
       await new Promise(r => setTimeout(r, 0));
-      // referenca: najbolji ljudski krug iz svih vožnji
-      const laps = runs.flatMap(r => r.lapTimesMs.slice(1)); // prvi krug je sa mesta
-      const refLapMs = laps.length ? Math.min(...laps) : null;
-      const { skill } = evaluateSkill(new AIDriver(candidate), this.track, refLapMs);
+      const skill = top.skill;
       const old = this.skill;
+      // trenutni model se meri ponovo po ISTIM pravilima (pravila i referentni krug se menjaju),
+      // pa se novi poredi pošteno sa njim, a ne sa starim brojem
+      const current = this.weights ? evaluateSkill(new AIDriver(this.weights), this.track, refLapMs).skill : -1;
       // zadrži novi model samo ako nije gori (bar ne pada bez razloga)
-      const accepted = !this.weights || skill >= old;
+      const accepted = !this.weights || skill >= current;
       if (accepted) {
-        this.weights = candidate; this.skill = skill;
-        await this.backend.saveModel(candidate, skill);
+        // bolji model se uvek uzima; prikazani broj samo raste (referenca se pomera kad ljudi postanu brži)
+        this.weights = candidate; this.skill = Math.max(this.skill, skill);
+        await this.backend.saveModel(candidate, this.skill);
       }
+      // ako novi model nije bolji, prikazani skill ostaje isti (ne pada kad ljudi postanu brži)
       onProgress?.({ phase: "done", oldSkill: old, newSkill: this.skill, accepted });
     } finally {
       this.busy = false;

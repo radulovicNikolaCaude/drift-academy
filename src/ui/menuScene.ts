@@ -145,7 +145,7 @@ export function startScene(canvas: HTMLCanvasElement) {
   let asteroids: Asteroid[] = [];
   let emitters: { x: number; y: number; phase: number; color: string }[] = [];
   const jets: JetParticle[] = [];
-  const asteroidSprites = [5, 7, 8, 6, 9, 10].map((sz, i) => makeAsteroidSprite(i + 1, sz));
+  const asteroidSprites = [4, 5, 6, 5, 6, 7].map((sz, i) => makeAsteroidSprite(i + 1, sz));
 
   const player: Car = {
     theta: 0, heading: 0, drift: 0, x: 0, y: 0, alpha: 1, smoke: true, driftGain: 1,
@@ -315,9 +315,9 @@ export function startScene(canvas: HTMLCanvasElement) {
         tier,
       };
     });
-    asteroids = Array.from({ length: 12 }, (_, i) => {
+    asteroids = Array.from({ length: 9 }, (_, i) => {
       const ang = (i % 2 === 0 ? 0.3 : 2.85) + (Math.random() - 0.5) * 0.5;
-      const spd = 4 + Math.random() * 6;
+      const spd = 2 + Math.random() * 3; // sporo, mirno plutanje
       return {
         x: Math.random() * W,
         y: Math.random() * H,

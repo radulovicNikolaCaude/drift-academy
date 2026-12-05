@@ -617,3 +617,89 @@ html, body {
 .board-card.is-expanded .menu-board .b-pos { font-size: .9em; }
 .board-card.is-expanded .menu-board .you-tag { font-size: .65em; padding: 3px 6px; }
 .board-card.is-expanded .menu-board li.board-empty { font-size: clamp(12px, 1.3vw, 16px); }
+
+/* MAINTENANCE ekran (telefoni, dok je uključen u adminu) */
+.maintenance {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  background: #07061a; color: #f4f1ff; text-align: center; padding: 20px;
+}
+.maintenance.hidden { display: none; }
+.maintenance-box { border: 2px solid rgba(41,243,255,.75); padding: 24px 28px; max-width: 420px; }
+.maintenance-box h2 { margin: 0 0 14px; color: #29f3ff; font-size: 1.1em; }
+.maintenance-box p { margin: 0; line-height: 1.8; font-size: .75em; }
+#adm-maint.is-on { background: #ff3b6b; color: #07061a; }
+
+/* Alert preko ekrana tokom trke (npr. AI je pobedio) */
+.hud-alert {
+  position: absolute; left: 50%; top: 32%; transform: translateX(-50%);
+  background: rgba(7,6,26,.92); color: #ff3b6b;
+  border: 3px solid #ff3b6b; box-shadow: 0 0 0 3px #07061a, 0 0 24px rgba(255,59,107,.45);
+  padding: 14px 22px; text-align: center; font-size: 1em; line-height: 1.7;
+  pointer-events: none; z-index: 5; white-space: nowrap;
+}
+.hud-alert small { color: #f4f1ff; font-size: .6em; }
+
+/* Navijači: JetBrains IDE ikonice kao likovi koji se gegaju (oštre slike preko canvas-a) */
+.fan-signs { position: absolute; inset: 0; pointer-events: none; }
+.fan-mascot {
+  position: absolute; image-rendering: auto; transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 1px #07061a);
+  will-change: transform; /* geganje radi fans.ts (glatko, bez restarta animacije) */
+}
+
+
+/* Blimp sa JetBrains zastavom na početnom ekranu (iza menija, iznad pozadine) */
+.blimp-fly {
+  position: fixed; top: 11vh; left: 0; z-index: 1; pointer-events: none;
+  display: flex; align-items: center;
+  animation: blimp-fly 42s linear infinite, blimp-bob 4s ease-in-out infinite;
+}
+.blimp-body { width: 192px; height: 80px; image-rendering: pixelated; display: block; }
+.blimp-rope { width: 36px; height: 2px; background: #8b86c9; margin: 0 -2px 0 0; transform: translateY(6px); }
+.blimp-banner {
+  background: #f4f1ff; padding: 8px 12px; border: 2px solid #3a3566;
+  box-shadow: 0 0 0 2px #07061a; transform-origin: right center;
+  animation: blimp-wave 1.6s ease-in-out infinite; transform: translateY(6px);
+}
+.blimp-banner img { display: block; height: 30px; width: auto; }
+@keyframes blimp-fly { from { transform: translateX(-110%); } to { transform: translateX(100vw); } }
+@keyframes blimp-bob { 0%, 100% { margin-top: 0; } 50% { margin-top: 8px; } }
+@keyframes blimp-wave {
+  0%, 100% { transform: translateY(6px) skewY(-2deg) scaleX(1); }
+  50% { transform: translateY(8px) skewY(2deg) scaleX(.97); }
+}
+@media (max-width: 640px) {
+  .blimp-body { width: 120px; height: 50px; }
+  .blimp-banner img { height: 18px; }
+  .blimp-rope { width: 20px; }
+}
+
+/* Likovi (JetBrains IDE ikonice) po uglovima početnog ekrana, iza menija */
+.menu-mascots { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.menu-mascot {
+  position: absolute; width: 56px;
+  transform-origin: 50% 100%; animation: menu-waddle 1.5s ease-in-out infinite;
+}
+.menu-mascot img { display: block; width: 56px; height: 56px; filter: drop-shadow(0 0 3px #07061a); }
+.menu-mascot-legs {
+  display: block; position: relative; height: 10px; margin: 0 auto; width: 34px;
+  background:
+    linear-gradient(#1d1a38, #1d1a38) 6px 0 / 6px 8px no-repeat,
+    linear-gradient(#1d1a38, #1d1a38) 22px 0 / 6px 8px no-repeat,
+    linear-gradient(#8b86c9, #8b86c9) 2px 8px / 12px 2px no-repeat,
+    linear-gradient(#8b86c9, #8b86c9) 20px 8px / 12px 2px no-repeat;
+  animation: menu-step 1.5s steps(1) infinite;
+}
+@keyframes menu-waddle {
+  0%, 100% { transform: rotate(-9deg) translateY(0); }
+  25% { transform: rotate(0deg) translateY(-6px); }
+  50% { transform: rotate(9deg) translateY(0); }
+  75% { transform: rotate(0deg) translateY(-6px); }
+}
+@keyframes menu-step { 50% { transform: scaleX(-1); } }
+@media (max-width: 640px) {
+  .menu-mascot, .menu-mascot img { width: 34px; }
+  .menu-mascot img { height: 34px; }
+  .menu-mascot-legs { transform: scale(.6); }
+}

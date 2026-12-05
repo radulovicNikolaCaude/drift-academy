@@ -17,6 +17,11 @@ async function boot() {
   const gameEl = document.getElementById("game")!;
   const adminEl = document.getElementById("admin")!;
 
+  // Host = laptop na kome radi server (otvoren preko localhost). Telefoni preko LAN linka
+  // ne vide QR i ADMIN dugme i ne mogu u admin.
+  const isHost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(location.hostname);
+  if (!isHost) for (const id of ["menu-share", "menu-admin"]) { const el = document.getElementById(id); if (el) el.style.display = "none"; }
+
   let inGame = false;
   const menu = createMenu(backend, async (mode) => {
     inGame = true;
@@ -30,7 +35,8 @@ async function boot() {
   });
 
   async function route() {
-    if (location.hash === "#admin") {
+    if (location.hash === "#admin" && !isHost) { history.replaceState(null, "", location.pathname); }
+    if (location.hash === "#admin" && isHost) {
       menu.hide(); adminEl.classList.remove("hidden");
       await renderAdmin(adminEl, backend, brain);
     } else {
@@ -57,6 +63,26 @@ async function boot() {
 
   window.addEventListener("hashchange", route);
   route();
+
+  // MAINTENANCE (uključuje se u adminu na laptopu): telefoni ne mogu da igraju dok je uključen.
+  // Ako je neko usred vožnje, završi je, pa dobije ekran kad se vrati u meni.
+  if (!isHost && backend.getMaintenance) {
+    const screen = document.createElement("div");
+    screen.className = "maintenance hidden";
+    screen.innerHTML = `<div class="maintenance-box"><h2>UNDER MAINTENANCE</h2><p>WE ARE TUNING THE AI.<br>BACK SOON!</p></div>`;
+    document.body.append(screen);
+    let on = false;
+    const check = async () => {
+      if (inGame) return;
+      const now = await backend.getMaintenance!().catch(() => on);
+      if (now === on) return;
+      on = now;
+      screen.classList.toggle("hidden", !on);
+      if (on) menu.hide(); else route();
+    };
+    await check();
+    setInterval(check, 3000);
+  }
 }
 
 void boot();

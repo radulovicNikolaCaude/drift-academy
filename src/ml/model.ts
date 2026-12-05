@@ -1,7 +1,11 @@
 import * as tf from "@tensorflow/tfjs";
 import { SENSOR_COUNT, type ModelWeights } from "../shared/types";
 
-export const MODEL = { hidden: [64, 64], outputs: 4, lr: 0.002, epochs: 10, batchSize: 256 };
+export const MODEL = {
+  hidden: [64, 64], outputs: 4, lr: 0.002, batchSize: 256,
+  epochs: 20,    // bilo 10
+  checkEvery: 5, // tokom treninga AI se testira na svakih 5 epoha, čuva se najbolji
+};
 
 export function createModel(): tf.Sequential {
   const m = tf.sequential();

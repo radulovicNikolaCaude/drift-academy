@@ -25,6 +25,7 @@ export async function renderAdmin(el: HTMLElement, backend: GameBackend, brain: 
         <h3>TOOLS</h3>
         <div class="admin-action-buttons">
           <button id="adm-train" type="button">RETRAIN NOW</button>
+          ${backend.setMaintenance ? `<button id="adm-maint" type="button" aria-pressed="false">MAINTENANCE: OFF</button>` : ""}
           <button id="adm-export" type="button">EXPORT DATA</button>
           <button id="adm-reset" type="button" aria-controls="adm-reset-confirm" aria-expanded="false">RESET ALL</button>
         </div>
@@ -43,6 +44,29 @@ export async function renderAdmin(el: HTMLElement, backend: GameBackend, brain: 
     </div>`;
 
   const msg = el.querySelector("#adm-msg")!;
+
+  // MAINTENANCE: telefoni (preko linka) dobiju ekran "UNDER MAINTENANCE"; laptop igra normalno
+  const maintButton = el.querySelector<HTMLButtonElement>("#adm-maint");
+  if (maintButton && backend.getMaintenance && backend.setMaintenance) {
+    const renderMaint = (on: boolean) => {
+      maintButton.textContent = on ? "MAINTENANCE: ON" : "MAINTENANCE: OFF";
+      maintButton.setAttribute("aria-pressed", String(on));
+      maintButton.classList.toggle("is-on", on);
+    };
+    renderMaint(await backend.getMaintenance().catch(() => false));
+    maintButton.addEventListener("click", async () => {
+      maintButton.disabled = true;
+      try {
+        const on = await backend.setMaintenance!(maintButton.getAttribute("aria-pressed") !== "true");
+        renderMaint(on);
+        msg.textContent = on ? "MAINTENANCE ON: PLAYERS CANNOT PLAY." : "MAINTENANCE OFF: GAME IS OPEN.";
+      } catch {
+        msg.textContent = "ONLY THE HOST LAPTOP CAN CHANGE MAINTENANCE.";
+      } finally {
+        maintButton.disabled = false;
+      }
+    });
+  }
   const trainButton = el.querySelector<HTMLButtonElement>("#adm-train")!;
   trainButton.addEventListener("click", async () => {
     trainButton.disabled = true;

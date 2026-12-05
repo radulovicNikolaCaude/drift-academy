@@ -18,6 +18,9 @@ export const CAR = {
   handbrakeTurnBoost: 0.7,
 };
 
+export const CAR_LENGTH = 20;
+export const CAR_WIDTH = 13;
+
 export function createCar(x: number, y: number, heading: number, track: Track): CarState {
   const idx = track.nearestIndex(x, y);
   return { x, y, heading, vx: 0, vy: 0, angVel: 0, onTrack: true, trackIndex: idx, progress: 0, driftAngle: 0, speed: 0 };

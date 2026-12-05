@@ -1,0 +1,8 @@
+src/physics/ — simulacija automobila i staze: kretanje, drift, položaj na stazi i senzori. Senzori daju AI-ju 10 vrednosti — uglavnom udaljenosti do ivice staze, brzinu, bočno klizanje i rotaciju.
+src/ml/ — AI sistem: snima primere vožnje, filtrira i priprema podatke, trenira neuronsku mrežu i procenjuje njen rezultat kao AI SKILL. Trening koristi TensorFlow.js; za vožnju se model izvršava i kroz običan JavaScript.
+src/net/ — sloj za čuvanje podataka i rezultate. Trenutna LocalBackend implementacija čuva vožnje, model i rang listu u IndexedDB-u u browseru, pa ne zahteva internet. Postoji i MemoryBackend za simulaciju. Mrežni server i podrška za telefone su ideje za budući razvoj, ne trenutna funkcionalnost.
+src/game/ — pravila i tok trke. TRAIN FORMULA snima vožnju od dva kruga i posle nje trenira AI; RUSH FORMULA pokreće trku od tri kruga protiv AI-ja i vodi rang listu.
+src/ui/ — prikaz igre i kontrole: crtanje staze i automobila, meni, HUD, tastatura, zvuk i administratorski ekran. Grafika se crta u kodu na canvas-u; font je lokalno u projektu.
+src/shared/types.ts — zajednički ugovori između modula, npr. stanje automobila, komande (steer, throttle, brake, handbrake), senzori i podaci vožnje.
+src/main.ts — povezuje module i pokreće meni, igru ili admin ekran.
+scripts/sim.ts — headless simulacija za proveru fizike i procesa treniranja, bez otvaranja browsera.

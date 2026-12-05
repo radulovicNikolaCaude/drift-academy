@@ -107,8 +107,12 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       if (countdown > 0) {
         countdown -= fdt;
         const n = Math.ceil(countdown);
-        if (n !== lastCount) { lastCount = n; beep(n > 0 ? 440 : 880, 0.15); hud.center(n > 0 ? String(n) : "GO!"); }
-        if (countdown <= 0) setTimeout(() => { if (!done) hud.center(""); }, 600);
+        if (n !== lastCount) {
+          lastCount = n;
+          beep(n > 0 ? 440 : 880, 0.15);
+          if (n > 0) hud.center(String(n));
+          else hud.flash("GO!");
+        }
       } else {
         acc += fdt;
         while (acc >= dt && !done) {

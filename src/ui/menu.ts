@@ -1,5 +1,5 @@
 import type { ScoreEntry, Stats } from "../shared/types";
-import { LocalBackend } from "../net";
+import type { GameBackend } from "../net";
 import { formatTime } from "../game/session";
 import { startScene } from "./menuScene";
 import { beep, isMuted, toggleMute } from "./audio";
@@ -11,7 +11,7 @@ export type Mode = "train" | "rush";
 const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]!));
 
 /** Početni ekran: animirana scena, prijava takmičara, AI SKILL bar, Top 5 lista, dva dugmeta. */
-export function createMenu(onStart: (mode: Mode) => void) {
+export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) {
   const bgCanvas = document.getElementById("bg") as HTMLCanvasElement;
   startScene(bgCanvas);
   const root = document.getElementById("menu")!;
@@ -30,7 +30,6 @@ export function createMenu(onStart: (mode: Mode) => void) {
   const rushSubEl = document.getElementById("rush-sub")!;
   const muteBtn = document.getElementById("menu-mute") as HTMLButtonElement;
   const shareBtn = document.getElementById("menu-share") as HTMLButtonElement;
-  const boardBackend = new LocalBackend();
   const shareDialog = document.createElement("dialog");
   shareDialog.className = "qr-dialog";
   shareDialog.setAttribute("aria-labelledby", "qr-title");
@@ -81,12 +80,15 @@ export function createMenu(onStart: (mode: Mode) => void) {
     }
   }
 
-  shareBtn.addEventListener("click", () => {
+  shareBtn.addEventListener("click", async () => {
     const url = new URL(location.href);
     url.hash = "";
     qrUrl.value = url.href;
     qrStatus.textContent = "GENERATING QR CODE...";
     shareDialog.showModal();
+    // laptop zna svoju LAN adresu: telefoni na istom Wi-Fi-ju otvaraju nju, ne localhost
+    const lan = await backend.shareUrl?.();
+    if (lan) qrUrl.value = lan;
     void renderQr();
   });
   shareDialog.querySelector("#qr-close")!.addEventListener("click", () => shareDialog.close());
@@ -312,29 +314,52 @@ export function createMenu(onStart: (mode: Mode) => void) {
   renderMute();
   renderPlayer();
 
+  function renderCounts(stats: Stats) {
+    runsEl.textContent = String(stats.runs);
+    lapsEl.textContent = String(stats.humanLaps);
+    samplesEl.textContent = stats.samples >= 10000 ? `${(stats.samples / 1000).toFixed(1)}K` : String(stats.samples);
+    renderRank(stats.aiSkill);
+    rushSubEl.textContent = stats.aiSkill > 0 ? "BEAT THE SHADOW AI" : "TIME TRIAL · SET RECORD";
+  }
+
+  // Zajednički leaderboard i AI: dok je meni otvoren, osvežava se na par sekundi
+  // (nove rezultate i nov AI skill sa drugih telefona).
+  const POLL_MS = 3000;
+  let pollTimer = 0, skillShown = 0, filling = false;
+  async function poll() {
+    const seq = loadSeq;
+    try {
+      const [stats, rows] = await Promise.all([backend.getStats(), backend.getLeaderboard(100)]);
+      if (!active || seq !== loadSeq) return;
+      renderCounts(stats);
+      renderBoard(rows);
+      if (!filling && stats.aiSkill !== skillShown) { skillShown = stats.aiSkill; renderSkill(skillShown); }
+    } catch { /* server privremeno nedostupan: probaj ponovo za par sekundi */ }
+  }
+
   return {
     show(stats: Stats, leaderboard?: ScoreEntry[]) {
       active = true;
       root.style.display = ""; bgCanvas.style.display = "";
       renderMute();
       renderPlayer();
-      runsEl.textContent = String(stats.runs);
-      lapsEl.textContent = String(stats.humanLaps);
-      samplesEl.textContent = stats.samples >= 10000 ? `${(stats.samples / 1000).toFixed(1)}K` : String(stats.samples);
-      renderRank(stats.aiSkill);
-      rushSubEl.textContent = stats.aiSkill > 0 ? "BEAT THE SHADOW AI" : "TIME TRIAL · SET RECORD";
+      renderCounts(stats);
 
       const seq = ++loadSeq;
       if (leaderboard) renderBoard(leaderboard);
-      else boardBackend.getLeaderboard(100).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
+      else backend.getLeaderboard(100).then(rows => { if (seq === loadSeq) renderBoard(rows); }).catch(() => { if (seq === loadSeq) renderBoard([]); });
 
       clearInterval(fillTimer);
       let shown = 0; renderSkill(0);
+      filling = true; skillShown = stats.aiSkill;
       fillTimer = window.setInterval(() => {
         shown = Math.min(stats.aiSkill, shown + 1); renderSkill(shown);
-        if (shown >= stats.aiSkill) clearInterval(fillTimer);
+        if (shown >= stats.aiSkill) { clearInterval(fillTimer); filling = false; }
       }, 28);
+
+      clearInterval(pollTimer);
+      pollTimer = window.setInterval(() => void poll(), POLL_MS);
     },
-    hide() { active = false; root.style.display = "none"; bgCanvas.style.display = "none"; },
+    hide() { active = false; clearInterval(pollTimer); root.style.display = "none"; bgCanvas.style.display = "none"; },
   };
 }

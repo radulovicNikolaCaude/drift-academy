@@ -30,15 +30,30 @@ export class Brain {
     if (saved) { this.weights = saved.weights; this.skill = saved.skill; }
   }
 
+  /** Laptop trenira (server/api.ts); ovaj uređaj čeka pa preuzme nov model. */
+  private async trainRemote(onProgress: ((p: TrainProgress) => void) | undefined, force: boolean) {
+    const old = this.skill;
+    this.busy = true;
+    try {
+      await this.backend.remoteTrain!(onProgress, force);
+      await this.init();
+    } finally {
+      this.busy = false;
+    }
+    onProgress?.({ phase: "done", oldSkill: old, newSkill: this.skill, accepted: this.skill > old });
+  }
+
   get driver(): Driver | null { return this.weights ? new AIDriver(this.weights) : null; }
   get isTraining() { return this.busy; }
 
   async addRunAndTrain(run: RunRecord, onProgress?: (p: TrainProgress) => void) {
     await this.backend.saveRun(run);
-    return this.train(onProgress);
+    return this.train(onProgress, false);
   }
 
-  async train(onProgress?: (p: TrainProgress) => void) {
+  /** force: i bez nove vožnje (admin "RETRAIN NOW"). */
+  async train(onProgress?: (p: TrainProgress) => void, force = true) {
+    if (this.backend.remoteTrain) return this.trainRemote(onProgress, force);
     if (this.busy) return;
     this.busy = true;
     try {

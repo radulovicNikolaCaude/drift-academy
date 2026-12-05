@@ -1,4 +1,5 @@
 import type { ModelWeights, RunRecord, ScoreEntry, Stats } from "../shared/types";
+import type { TrainProgress } from "../ml";
 
 /**
  * Sve što igra čuva ide kroz ovaj interfejs.
@@ -15,4 +16,12 @@ export interface GameBackend {
   getLeaderboard(limit?: number): Promise<ScoreEntry[]>;
   submitScore(entry: ScoreEntry): Promise<number>; // vraća mesto na listi (1 = prvi)
   resetAll(): Promise<void>;
+
+  // --- samo ServerBackend (laptop na štandu) ---
+  /** Ako postoji: AI trenira laptop, a ovaj uređaj samo čeka rezultat (vožnja je već poslata preko saveRun). */
+  remoteTrain?(onProgress?: (p: TrainProgress) => void, force?: boolean): Promise<void>;
+  /** Verzija modela na serveru; menja se kad laptop sačuva nov model. */
+  modelVersion?(): Promise<number>;
+  /** LAN adresa igre za QR kod (npr. http://192.168.1.23:5173/). */
+  shareUrl?(): Promise<string | null>;
 }

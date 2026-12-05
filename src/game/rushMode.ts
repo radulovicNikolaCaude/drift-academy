@@ -47,26 +47,30 @@ export async function playRush(track: Track, renderer: Renderer, brain: Brain, b
 
 function enterName(head: string): Promise<string | null> {
   return new Promise(res => {
+    // input polje (radi i sa tastaturom na telefonu) + pravila iz main-a: do 8 znakova, ESC = preskoči
     let name = "";
-    const draw = () => {
-      const shown = name.padEnd(3, "_");
-      showPanel(`${head}<p>ENTER YOUR NAME</p><p class="name">${shown}</p><p class="hint">A-Z 0-9 &middot; ENTER OK &middot; ESC SKIP</p>`);
+    let done = false;
+    const finish = (value: string | null) => {
+      if (done || (value !== null && value.length === 0)) return;
+      done = true;
+      res(value);
     };
-    draw();
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { window.removeEventListener("keydown", k); res(null); return; }
-      if (/^[a-z0-9]$/i.test(e.key) && name.length < 8) {
-        name = sanitizePlayerName(name + e.key);
-        beep(660, 0.04);
-      } else if (e.key === "Backspace") {
-        name = name.slice(0, -1);
-      } else if (e.key === "Enter" && name.length > 0) {
-        window.removeEventListener("keydown", k);
-        res(name);
-        return;
-      }
-      draw();
-    };
-    setTimeout(() => window.addEventListener("keydown", k), 300);
+    showPanel(`${head}<p>ENTER YOUR NAME</p><p class="name"><input class="name-input" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="8" aria-label="ENTER YOUR NAME"></p><button class="name-submit" type="button">OK</button><p class="hint">A-Z 0-9 &middot; ENTER OK &middot; ESC SKIP</p>`);
+    const input = document.querySelector<HTMLInputElement>("#panel .name-input")!;
+    const submit = document.querySelector<HTMLButtonElement>("#panel .name-submit")!;
+    submit.disabled = true;
+    input.addEventListener("input", () => {
+      const clean = sanitizePlayerName(input.value);
+      if (clean.length > name.length) beep(660, 0.04);
+      name = clean;
+      input.value = name;
+      submit.disabled = name.length === 0;
+    });
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); finish(name); }
+      else if (e.key === "Escape") { e.preventDefault(); finish(null); }
+    });
+    submit.addEventListener("click", () => finish(name));
+    input.focus();
   });
 }

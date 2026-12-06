@@ -1,6 +1,6 @@
 import type { ModelWeights, RunRecord, ScoreEntry, Stats } from "../shared/types";
 import type { TrainProgress } from "../ml";
-import type { GameBackend } from "./backend";
+import type { GameBackend, TeacherEntry } from "./backend";
 
 interface Status { training: boolean; progress: TrainProgress | null; finished: number; skill: number; version: number; runs: number }
 
@@ -42,6 +42,8 @@ export class ServerBackend implements GameBackend {
   getLeaderboard(limit = 8) { return this.get<ScoreEntry[]>(`/api/leaderboard?limit=${limit}`); }
   async submitScore(entry: ScoreEntry) { return (await this.post<{ place: number }>("/api/score", entry)).place; }
   async resetAll() { await this.post("/api/reset"); }
+  getTeachers(limit = 8) { return this.get<TeacherEntry[]>(`/api/teachers?limit=${limit}`); }
+  async addLesson(name: string, points: number) { return (await this.post<{ place: number }>("/api/lesson", { name, points })).place; }
 
   async remoteTrain(onProgress?: (p: TrainProgress) => void, force = false) {
     let target = this.waitFor;

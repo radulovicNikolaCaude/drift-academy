@@ -5,8 +5,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Šum za shadow auto u igri (da ne vozi svaki krug identično). Test skill-a ide bez šuma. */
 export const NOISE = {
-  steer: 0.006,    // koliko se volan glatko "klati" (deo punog volana)
-  throttle: 0.012, // koliko gas ponekad malo ranije/kasnije
+  steer: 0.0006,   // koliko se volan glatko "klati" (bilo 0.006, ~1.5% stvarno; sad ~0.15%)
+  throttle: 0.0012, // gas malo ranije/kasnije (bilo 0.012, ~3% stvarno; sad ~0.3%)
   smooth: 0.92,    // 0..1: veće = sporije, glatkije promene (nema cimanja)
 };
 

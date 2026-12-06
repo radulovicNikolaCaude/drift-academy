@@ -7,6 +7,19 @@ import type { TrainProgress } from "../ml";
  * Kasnije (net tim): ServerBackend preko Socket.IO -> Node + SQLite,
  * da svi laptopovi/telefoni na štandu dele iste vožnje i isti AI.
  */
+/** Rang lista učitelja (TRAIN JET): ko je AI-u dao najviše čistih trenutaka vožnje. */
+export interface TeacherEntry { name: string; points: number; lessons: number }
+
+/** Dodaj lekciju u listu (isti igrač se sabira) i vrati sortiranu listu + mesto igrača. */
+export function addLessonTo(all: TeacherEntry[], name: string, points: number) {
+  const n = name.slice(0, 8).toUpperCase();
+  let e = all.find(t => t.name === n);
+  if (!e) { e = { name: n, points: 0, lessons: 0 }; all.push(e); }
+  e.points += Math.max(0, Math.round(points)); e.lessons++;
+  all.sort((a, b) => b.points - a.points);
+  return { all: all.slice(0, 200), place: all.indexOf(e) + 1 };
+}
+
 export interface GameBackend {
   saveRun(run: RunRecord): Promise<void>;
   getRuns(): Promise<RunRecord[]>;
@@ -16,6 +29,10 @@ export interface GameBackend {
   getLeaderboard(limit?: number): Promise<ScoreEntry[]>;
   submitScore(entry: ScoreEntry): Promise<number>; // vraća mesto na listi (1 = prvi)
   resetAll(): Promise<void>;
+
+  /** Rang lista učitelja (TRAIN JET). */
+  getTeachers?(limit?: number): Promise<TeacherEntry[]>;
+  addLesson?(name: string, points: number): Promise<number>; // vraća mesto
 
   // --- samo ServerBackend (laptop na štandu) ---
   /** Ako postoji: AI trenira laptop, a ovaj uređaj samo čeka rezultat (vožnja je već poslata preko saveRun). */

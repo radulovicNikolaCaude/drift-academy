@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { GameBackend } from "../src/net";
+import { addLessonTo, type TeacherEntry } from "../src/net/backend";
 import type { ModelWeights, RunRecord, ScoreEntry, Stats } from "../src/shared/types";
 
 interface RunStats { runs: number; samples: number; humanLaps: number }
@@ -60,9 +61,16 @@ export class FileStore implements GameBackend {
     return all.indexOf(entry) + 1;
   }
 
+  async getTeachers(limit = 8) { return (this.read<TeacherEntry[]>("teachers.json") ?? []).slice(0, limit); }
+  async addLesson(name: string, points: number) {
+    const { all, place } = addLessonTo(this.read<TeacherEntry[]>("teachers.json") ?? [], name, points);
+    this.write("teachers.json", all);
+    return place;
+  }
+
   async resetAll() {
     fs.rmSync(this.runsDir, { recursive: true, force: true });
     fs.mkdirSync(this.runsDir, { recursive: true });
-    for (const f of ["runstats.json", "model.json", "leaderboard.json"]) fs.rmSync(this.file(f), { force: true });
+    for (const f of ["runstats.json", "model.json", "leaderboard.json", "teachers.json"]) fs.rmSync(this.file(f), { force: true });
   }
 }

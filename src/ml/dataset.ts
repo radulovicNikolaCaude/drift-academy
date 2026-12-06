@@ -22,6 +22,15 @@ export function scoreRun(r: RunRecord): number {
   return (r.progress / Math.max(1, r.durationMs / 1000)) * (1 / (1 + 0.15 * r.offTrackCount));
 }
 
+/** Koliko trenutaka vožnje AI može da koristi (na stazi i ne tik pre izletanja). */
+export function usableMoments(run: RunRecord): number {
+  const S = run.samples, bad = new Uint8Array(S.length);
+  for (let i = 0; i < S.length; i++) {
+    if (!S[i].on) for (let k = 0; k <= DATASET.dropBeforeCrashSamples && i - k >= 0; k++) bad[i - k] = 1;
+  }
+  return S.length - bad.reduce((a, b) => a + b, 0);
+}
+
 /** Filtrira dobre trenutke iz najboljih vožnji i pravi (xs, ys) za trening. */
 export function buildDataset(runs: RunRecord[]) {
   const good = runs

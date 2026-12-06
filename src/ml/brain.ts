@@ -6,6 +6,10 @@ import { buildDataset, DATASET, scoreRun } from "./dataset";
 import { evaluateSkill } from "./evaluate";
 import { createModel, exportWeights, importWeights, MODEL, trainModel } from "./model";
 
+/** Poređenje modela: prvo što manje izletanja (pomoćnika), tek onda veći skill.
+ *  Tako pobeđuje AI koji ne udara u zid, makar bio malo sporiji. */
+const rank = (e: { skill: number; uses: number }) => -e.uses * 1000 + e.skill;
+
 export type TrainProgress =
   | { phase: "data"; samples: number; runs: number }
   | { phase: "epoch"; epoch: number; of: number; loss: number }
@@ -78,12 +82,12 @@ export class Brain {
 
       // Tokom treninga AI se testira na svakih MODEL.checkEvery epoha i pamti se najbolja verzija
       // (više šansi za napredak po vožnji; ranije se merio samo kraj treninga).
-      const top = { weights: null as ModelWeights | null, skill: -1 };
+      const top = { weights: null as ModelWeights | null, skill: -1, uses: Infinity };
       await trainModel(model, xs, ys, (epoch, of, loss) => {
         if (epoch % MODEL.checkEvery === 0 || epoch === of) {
           const w = exportWeights(model);
           const e = evaluateSkill(new AIDriver(w), this.track, refLapMs);
-          if (e.skill >= top.skill) { top.weights = w; top.skill = e.skill; }
+          if (rank(e) >= rank(top)) { top.weights = w; top.skill = e.skill; top.uses = e.uses; }
         }
         onProgress?.({ phase: "epoch", epoch, of, loss });
       });
@@ -97,9 +101,9 @@ export class Brain {
       const old = this.skill;
       // trenutni model se meri ponovo po ISTIM pravilima (pravila i referentni krug se menjaju),
       // pa se novi poredi pošteno sa njim, a ne sa starim brojem
-      const current = this.weights ? evaluateSkill(new AIDriver(this.weights), this.track, refLapMs).skill : -1;
-      // zadrži novi model samo ako nije gori (bar ne pada bez razloga)
-      const accepted = !this.weights || skill >= current;
+      const current = this.weights ? evaluateSkill(new AIDriver(this.weights), this.track, refLapMs) : null;
+      // zadrži novi model samo ako nije gori: manje izletanja, ili isto izletanja i bar isti skill
+      const accepted = !current || rank(top) >= rank(current);
       if (accepted) {
         // bolji model se uvek uzima; prikazani broj samo raste (referenca se pomera kad ljudi postanu brži)
         this.weights = candidate; this.skill = Math.max(this.skill, skill);

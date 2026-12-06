@@ -2,6 +2,10 @@ import { isDrifting, type Track } from "../physics";
 import { WORLD_H, WORLD_W, type CarState } from "../shared/types";
 import { PALETTE } from "./sprites";
 import { FanStands } from "./fans";
+import { GateFlags } from "./gates";
+
+// Na stazi: IDE kapije (slalom). true = vrati likove koji se gegaju umesto kapija.
+const SHOW_FANS = false;
 
 export interface DrawCar { car: CarState; sprite: HTMLCanvasElement; alpha: number; smoke: boolean }
 type JetParticle = { x: number; y: number; vx: number; vy: number; life: number; max: number; hot: boolean; rcs?: boolean };
@@ -135,7 +139,8 @@ export class Renderer {
   private nextShoot = 2.5;
   private emitters: { x: number; y: number; phase: number; color: string }[] = [];
   private flowPts: { x: number; y: number; h: number }[] = [];
-  private fans: FanStands;
+  private fans: FanStands | null = null;
+  private gates: GateFlags | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private track: Track) {
     canvas.width = WORLD_W; canvas.height = WORLD_H;
@@ -153,7 +158,8 @@ export class Renderer {
     const signs = document.createElement("div");
     signs.className = "fan-signs";
     canvas.after(signs);
-    this.fans = new FanStands(track, signs);
+    if (SHOW_FANS) this.fans = new FanStands(track, signs);
+    else this.gates = new GateFlags(track, signs);
   }
 
   clearMarks() { this.mctx.clearRect(0, 0, WORLD_W, WORLD_H); this.jets = []; }
@@ -528,7 +534,8 @@ export class Renderer {
     ctx.drawImage(this.marks, 0, 0);
 
     // Navijači (vanzemaljci sa JetBrains IDE tablama) pored staze
-    this.fans.draw(ctx, time, dt, cars.map(d => d.car));
+    this.fans?.draw(ctx, time, dt, cars.map(d => d.car));
+    this.gates?.draw(ctx, dt, cars.map(d => ({ car: d.car, player: d.smoke }))); // smoke = igračev brod
 
     // 6. Leteći brodovi + plamen potisnika
     for (const d of cars) {

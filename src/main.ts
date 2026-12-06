@@ -27,7 +27,7 @@ async function boot() {
     inGame = true;
     menu.hide();
     gameEl.classList.remove("hidden");
-    if (mode === "train") await playTrain(track, renderer, brain);
+    if (mode === "train") await playTrain(track, renderer, brain, backend);
     else await playRush(track, renderer, brain, backend);
     gameEl.classList.add("hidden");
     inGame = false;

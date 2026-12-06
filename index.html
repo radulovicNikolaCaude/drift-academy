@@ -47,8 +47,11 @@
 
       <div class="panel-box board-card" id="board-card" role="button" tabindex="0" aria-expanded="false" aria-label="TOP LAPS, CLICK TO EXPAND LEADERBOARD">
         <div class="board-head">
-          <span class="board-title">TOP LAPS <span class="board-action-hint" id="board-action-hint">CLICK TO EXPAND</span></span>
-          <span class="board-tag">RUSH</span>
+          <span class="board-title"><span id="board-name">TOP LAPS</span> <span class="board-action-hint" id="board-action-hint">CLICK TO EXPAND</span></span>
+          <span class="board-tabs" role="tablist">
+            <button type="button" class="board-tab is-on" id="tab-laps" role="tab" aria-selected="true">RUSH</button>
+            <button type="button" class="board-tab" id="tab-teachers" role="tab" aria-selected="false">TEACHERS</button>
+          </span>
         </div>
         <ol class="menu-board" id="menu-board">
           <li class="board-empty">NO RECORDS YET<br><span>BE THE FIRST!</span></li>
@@ -91,21 +94,20 @@
           </div>
         </div>
         <div class="hud-sub">
-          <span id="hud-drift" class="hud-drift">DRIFT <b id="hud-drift-total">0</b> <em id="hud-drift-live"></em></span>
           <span>
             <span id="hud-ai"><i class="dot ai"></i>AI &nbsp;<span id="hud-gap"></span></span>
             <span id="hud-noai" class="dim">AI NOT TRAINED YET</span>
           </span>
           <span class="hud-group">
-            <span id="hud-rec" class="rec">&#9679; REC <b id="hud-samples">0</b></span>
+            <span id="hud-rec"><i class="rec">&#9679;</i> CLEAN DRIVING <b id="hud-clean">100</b>%</span>
             <span id="hud-vis" class="hud-vis">SENSORS ON</span>
           </span>
         </div>
         <div id="hud-center" class="hud-center"></div>
         <div id="hud-alert" class="hud-alert hidden" role="alert"></div>
-        <button id="hud-reset" class="hud-reset hidden" type="button" aria-label="RESET RACE">RESET</button>
+        <button id="hud-reset" class="hud-reset hidden" type="button" aria-label="RESET RACE">[R] RESET</button>
         <div id="hud-off" class="hud-off">OUT OF ENERGY FIELD!</div>
-        <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; <span id="hud-sfx">M SFX ON</span> &nbsp; ESC QUIT</div>
+        <div class="hud-keys">ARROWS/WASD FLY &nbsp; SPACE DRIFT &nbsp; V SENSORS &nbsp; R RESET &nbsp; <span id="hud-sfx">M SFX ON</span> &nbsp; ESC QUIT</div>
       </div>
       <div id="panel" class="panel hidden"></div>
     </div>

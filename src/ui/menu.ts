@@ -1,8 +1,8 @@
 import type { ScoreEntry, Stats } from "../shared/types";
-import type { GameBackend } from "../net";
+import type { GameBackend, TeacherEntry } from "../net";
 import { formatTime } from "../game/session";
 import { startScene } from "./menuScene";
-import { beep, isMuted, toggleMute } from "./audio";
+import { beep, isMuted, playMusic, toggleMute } from "./audio";
 import { getPlayerName, logoutPlayer, sanitizePlayerName, setPlayerName } from "./player";
 import * as QRCode from "qrcode";
 import { createBlimp } from "./blimp";
@@ -28,6 +28,12 @@ export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) 
   const boardEl = document.getElementById("menu-board")!;
   const boardCard = document.getElementById("board-card")!;
   const boardActionHint = document.getElementById("board-action-hint")!;
+  const boardName = document.getElementById("board-name")!;
+  const tabLaps = document.getElementById("tab-laps")!, tabTeachers = document.getElementById("tab-teachers")!;
+  // rang liste: najbrži krugovi (RUSH) ili najbolji učitelji AI-a (TRAIN)
+  let boardMode: "laps" | "teachers" = "laps";
+  let lastTeachers: TeacherEntry[] = [];
+  if (!backend.getTeachers) tabTeachers.style.display = "none";
   const skillCard = document.getElementById("skill-card")!;
   const skillActionHint = document.getElementById("skill-action-hint")!;
   const deck = document.querySelector<HTMLElement>(".menu-deck")!;
@@ -221,9 +227,42 @@ export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) 
     else { rankEl.textContent = "PRO AI"; rankEl.className = "skill-rank pro"; }
   }
 
+  function setBoardMode(mode: "laps" | "teachers") {
+    boardMode = mode;
+    tabLaps.classList.toggle("is-on", mode === "laps"); tabLaps.setAttribute("aria-selected", String(mode === "laps"));
+    tabTeachers.classList.toggle("is-on", mode === "teachers"); tabTeachers.setAttribute("aria-selected", String(mode === "teachers"));
+    boardName.textContent = mode === "laps" ? "TOP LAPS" : "TOP TEACHERS";
+    beep(660, 0.05);
+    renderBoard(lastBoard);
+    if (mode === "teachers") backend.getTeachers?.(100).then(renderTeachers).catch(() => {});
+  }
+  for (const [tab, mode] of [[tabLaps, "laps"], [tabTeachers, "teachers"]] as const) {
+    tab.addEventListener("click", e => { e.stopPropagation(); setBoardMode(mode); }); // ne otvara/zatvara karticu
+    tab.addEventListener("keydown", e => e.stopPropagation());
+  }
+
+  /** Najbolji učitelji: ko je AI-u dao najviše korisnih trenutaka vožnje (TRAIN JET). */
+  function renderTeachers(entries: TeacherEntry[]) {
+    lastTeachers = entries;
+    if (boardMode !== "teachers") return;
+    if (!entries.length) {
+      boardEl.innerHTML = `<li class="board-empty">NO TEACHERS YET<br><span>DRIVE TRAIN JET TO TEACH THE AI!</span></li>`;
+      return;
+    }
+    const current = getPlayerName();
+    const visible = boardCard.classList.contains("is-expanded") ? entries : entries.slice(0, 5);
+    boardEl.innerHTML = visible.map((e, i) => {
+      const isMe = current !== null && e.name.toUpperCase() === current;
+      const cls = [i < 3 ? `r${i + 1}` : "", isMe ? "me" : ""].filter(Boolean).join(" ");
+      const you = isMe ? `<em class="you-tag">YOU</em>` : "";
+      return `<li${cls ? ` class="${cls}"` : ""}><span class="b-pos">#${i + 1}</span><span class="b-name">${esc(e.name)}${you}</span><span class="b-time">${e.points} PTS</span></li>`;
+    }).join("");
+  }
+
   function renderBoard(entries: ScoreEntry[]) {
     lastBoard = entries;
     renderPlayer();
+    if (boardMode === "teachers") { renderTeachers(lastTeachers); return; }
     if (!entries.length) {
       boardEl.innerHTML = `<li class="board-empty">NO RECORDS YET<br><span>BE THE FIRST!</span></li>`;
       return;
@@ -337,6 +376,7 @@ export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) 
       if (!active || seq !== loadSeq) return;
       renderCounts(stats);
       renderBoard(rows);
+      if (boardMode === "teachers" && backend.getTeachers) renderTeachers(await backend.getTeachers(100));
       if (!filling && stats.aiSkill !== skillShown) { skillShown = stats.aiSkill; renderSkill(skillShown); }
     } catch { /* server privremeno nedostupan: probaj ponovo za par sekundi */ }
   }
@@ -345,6 +385,7 @@ export function createMenu(backend: GameBackend, onStart: (mode: Mode) => void) 
     show(stats: Stats, leaderboard?: ScoreEntry[]) {
       active = true;
       root.style.display = ""; bgCanvas.style.display = ""; blimp.style.display = ""; mascots.style.display = "";
+      playMusic("menu");
       renderMute();
       renderPlayer();
       renderCounts(stats);

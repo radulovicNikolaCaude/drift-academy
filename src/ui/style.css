@@ -408,9 +408,6 @@ html, body {
 .spd-bar em { display: block; height: 100%; width: 0%; background: var(--cyan); box-shadow: 0 0 8px rgba(41,243,255,.7); transition: width .05s linear; }
 .spd-bar em.fast { background: var(--pink); box-shadow: 0 0 8px rgba(255,46,136,.8); }
 #hud-mode.train { color: var(--green); } #hud-mode.rush { color: var(--pink); }
-.hud-drift { color: var(--cyan); }
-.hud-drift em { font-style: normal; color: var(--yellow); margin-left: .4em; }
-.hud-drift em.hot { color: var(--pink); text-shadow: 0 0 8px rgba(255,46,136,.75); }
 .hud-vis { padding: 2px 5px; border: 2px solid var(--cyan); color: var(--cyan); background: rgba(7,6,26,.75); font-size: .85em; }
 .hud-vis.off { border-color: var(--dim); color: var(--dim); }
 .dot { display: inline-block; width: .8em; height: .8em; margin-right: .5em; vertical-align: -1px; }
@@ -441,7 +438,7 @@ html, body {
   position: absolute; top: 12%; right: 2%; pointer-events: auto; cursor: pointer;
   padding: .45em .7em; color: var(--yellow); background: rgba(7,6,26,.82);
   border: 2px solid var(--yellow); box-shadow: 0 0 0 2px rgba(7,6,26,.85);
-  font: inherit; font-size: .72em; letter-spacing: .08em; text-shadow: 2px 2px 0 #000;
+  font: inherit; font-size: 1em; letter-spacing: .08em; text-shadow: 2px 2px 0 #000; /* bilo .72em */
 }
 .hud-reset:hover { color: var(--bg); background: var(--yellow); text-shadow: none; }
 .hud-reset:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; }
@@ -703,3 +700,46 @@ html, body {
   .menu-mascot img { height: 34px; }
   .menu-mascot-legs { transform: scale(.6); }
 }
+
+/* Poruka na startu (TRAIN/RUSH): tirkizna, u sredini staze (ne preko auta ni preko 3-2-1) */
+.hud-alert.info {
+  top: 50%; left: 57%; font-size: 1.12em; /* unutar staze, malo desno od sredine, ispod 3-2-1 */
+  color: var(--cyan); border-color: var(--cyan);
+  box-shadow: 0 0 0 3px #07061a, 0 0 24px rgba(41,243,255,.4);
+}
+
+/* Pinovi sa imenom iznad brodova (RUSH) */
+.car-tag {
+  position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 3;
+  font-size: .55em; padding: 2px 5px 1px; white-space: nowrap; color: #07061a;
+  box-shadow: 0 0 0 2px #07061a;
+}
+.car-tag::after { /* mala strelica nadole, ka brodu */
+  content: ""; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+  border: 4px solid transparent; border-bottom: 0; border-top-color: inherit;
+}
+.car-tag.you { background: var(--pink); border-top-color: var(--pink); }
+.car-tag.ai { background: var(--cyan); border-top-color: var(--cyan); }
+
+/* IDE kapije (slalom): zastava na štapu sa logom, vijori se (transform radi gates.ts) */
+.gate-flag {
+  position: absolute; box-sizing: border-box; transform-origin: 0 50%;
+  background: #f4f1ff; border: 1px solid var(--ide); border-left-width: 2px;
+  box-shadow: 0 0 0 1px #07061a, 0 0 6px var(--ide);
+  display: grid; place-items: center; will-change: transform;
+}
+.gate-flag img { width: 96%; height: 96%; display: block; object-fit: contain; } /* logo popunjava zastavu */
+
+/* BEST trepne kad oboriš svoj najbolji krug u trci */
+#hud-best.flash { animation: best-flash .9s steps(2) 2; }
+@keyframes best-flash { 50% { color: var(--yellow); text-shadow: 0 0 8px rgba(255,210,63,.8); } }
+
+/* Rang lista u meniju: tabovi RUSH (najbrži krugovi) / TEACHERS (najbolji učitelji AI-a) */
+.board-tabs { display: inline-flex; gap: 4px; }
+.board-tab {
+  font: inherit; font-size: 7px; padding: 3px 6px; cursor: pointer;
+  background: transparent; color: var(--dim); border: 1px solid var(--dim);
+}
+.board-tab:hover { color: var(--white); border-color: var(--white); }
+.board-tab.is-on { background: var(--pink); color: var(--bg); border-color: var(--pink); }
+#tab-teachers.is-on { background: var(--cyan); border-color: var(--cyan); }

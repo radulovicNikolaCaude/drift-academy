@@ -142,6 +142,12 @@ function createApi(root: string) {
           const entry: ScoreEntry = { name: e.name.slice(0, 8).toUpperCase(), lapMs: e.lapMs, totalMs: e.totalMs, at: Date.now() };
           return json(res, 200, { place: await store.submitScore(entry) });
         }
+        case "GET /api/teachers": return json(res, 200, await store.getTeachers(Number(url.searchParams.get("limit") ?? 8)));
+        case "POST /api/lesson": {
+          const b = await readBody(req) as { name?: unknown; points?: unknown };
+          if (typeof b?.name !== "string" || !b.name.trim() || typeof b.points !== "number" || !(b.points >= 0) || b.points > 100000) return json(res, 400, { error: "bad lesson" });
+          return json(res, 200, { place: await store.addLesson(b.name, b.points) });
+        }
         case "POST /api/reset": {
           child?.kill(); child = null; // trener u memoriji drži stari model
           training = false; pending = false; progress = null; finished = started; // telefoni koji čekaju ne vise

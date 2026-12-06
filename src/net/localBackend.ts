@@ -1,5 +1,5 @@
 import type { ModelWeights, RunRecord, ScoreEntry, Stats } from "../shared/types";
-import type { GameBackend } from "./backend";
+import { addLessonTo, type GameBackend, type TeacherEntry } from "./backend";
 
 const DB_NAME = "drift-academy";
 
@@ -51,6 +51,12 @@ export class LocalBackend implements GameBackend {
   async getLeaderboard(limit = 8) {
     const all = (await this.kvGet<ScoreEntry[]>("leaderboard")) ?? [];
     return all.slice(0, limit);
+  }
+  async getTeachers(limit = 8) { return ((await this.kvGet<TeacherEntry[]>("teachers")) ?? []).slice(0, limit); }
+  async addLesson(name: string, points: number) {
+    const { all, place } = addLessonTo((await this.kvGet<TeacherEntry[]>("teachers")) ?? [], name, points);
+    await this.kvSet("teachers", all);
+    return place;
   }
   async submitScore(entry: ScoreEntry) {
     const all = (await this.kvGet<ScoreEntry[]>("leaderboard")) ?? [];

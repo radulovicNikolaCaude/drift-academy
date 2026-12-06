@@ -3,17 +3,19 @@ import type { GameBackend } from "../net";
 import type { Track } from "../physics";
 import type { Renderer } from "../ui/render";
 import { hidePanel, showPanel, waitForEnter } from "../ui/hud";
-import { beep } from "../ui/audio";
+import { beep, sfx } from "../ui/audio";
 import { getPlayerName, sanitizePlayerName, setPlayerName } from "../ui/player";
 import { formatTime, runSession } from "./session";
 
 const LAPS = 3;
 const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]!));
 
-/** RUSH JET: 3 kruga protiv AI-a, rang lista najboljih krugova. */
+/** RUSH JET: dvoboj 1 na 1 sa AI-em koji ste naučili (3 kruga, ne snima se), rang lista najboljih krugova. */
 export async function playRush(track: Track, renderer: Renderer, brain: Brain, backend: GameBackend) {
-  let res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });
-  while (res.reset) res = await runSession(track, renderer, { mode: "rush", laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver });
+  const intro = brain.driver ? `AI SKILL ${brain.skill}%<br><small>CAN YOU BEAT IT?</small>` : undefined;
+  const cfg = { mode: "rush" as const, laps: LAPS, timeLimitS: 150, record: false, ai: brain.driver, intro };
+  let res = await runSession(track, renderer, cfg);
+  while (res.reset) res = await runSession(track, renderer, { ...cfg, intro: undefined });
   if (res.aborted || res.lapTimesMs.length === 0) { hidePanel(); return; }
 
   const best = Math.min(...res.lapTimesMs);
@@ -25,9 +27,12 @@ export async function playRush(track: Track, renderer: Renderer, brain: Brain, b
     if (res.aiTotalMs !== null) verdict += `<p>AI TIME <b>${formatTime(res.aiTotalMs)}</b></p>`;
     else verdict += `<p>AI CRASHED AT ${Math.round(Math.max(0, res.aiProgress) / LAPS * 100)}% OF THE RACE</p>`;
   }
-  beep(880, 0.1);
+  // kraj trke: fanfara ako si pobedio (ili nema AI-a), inače "wah-wah"
+  const won = !brain.driver || (res.finished && (res.aiTotalMs === null || res.totalMs < res.aiTotalMs));
+  if (won) sfx.win(); else if (res.aiTotalMs === null || !res.finished) sfx.lose();
 
-  const head = `<h2>${res.finished ? "FINISH!" : "TIME UP"}</h2><ul class="laps">${laps}</ul>${verdict}`;
+  const title = !res.finished ? "TIME UP" : !brain.driver ? "FINISH!" : won ? "YOU WIN!" : "YOU LOSE";
+  const head = `<h2>${title}</h2><ul class="laps">${laps}</ul>${verdict}`;
   let name = getPlayerName();
   if (name) {
     showPanel(`${head}<p>DRIVER <b>${esc(name)}</b></p><p class="hint">ENTER: LEADERBOARD</p>`);
@@ -39,6 +44,7 @@ export async function playRush(track: Track, renderer: Renderer, brain: Brain, b
   }
 
   const place = await backend.submitScore({ name, lapMs: best, totalMs: res.totalMs, at: Date.now() });
+  if (place === 1) sfx.record(); // novi rekord staze
   const top = await backend.getLeaderboard(8);
   const rows = top.map((e, i) => `<li class="${i === place - 1 ? "best" : ""}">${i + 1}. ${esc(e.name)} <b>${formatTime(e.lapMs)}</b></li>`).join("");
   showPanel(`<h2>BEST LAPS</h2><ol class="board">${rows}</ol><p><b>${esc(name)}</b> &middot; RANK <b>#${place}</b></p><p class="hint">ENTER: MENU</p>`);

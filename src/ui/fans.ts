@@ -144,7 +144,7 @@ export function createMenuMascots(): HTMLElement {
   // po jedan u svakom uglu, svaki drugačije odmaknut od ćoška (gornji niže, ispod dugmića)
   const spots: { url: string; pos: Partial<Record<"left" | "right" | "top" | "bottom", string>> }[] = [
     { url: intellijUrl, pos: { left: "4vw", top: "19vh" } },
-    { url: pycharmUrl, pos: { right: "8vw", top: "27vh" } },
+    { url: pycharmUrl, pos: { right: "3vw", top: "12vh" } },
     { url: webstormUrl, pos: { left: "10vw", bottom: "4vh" } },
     { url: clionUrl, pos: { right: "3vw", bottom: "12vh" } },
   ];

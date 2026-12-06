@@ -4,15 +4,17 @@ import { DECISION_EVERY, NO_CONTROLS, PHYSICS_HZ, type CarState, type Controls, 
 import { KeyboardInput } from "../ui/input";
 import { Renderer } from "../ui/render";
 import { AI_SPRITE, PLAYER_SPRITE } from "../ui/sprites";
-import { beep, isMuted, startDrivingSound, stopDrivingSound, toggleMute, updateDrivingSound } from "../ui/audio";
+import { beep, isMuted, playMusic, sfx, startDrivingSound, stopDrivingSound, toggleMute, updateDrivingSound } from "../ui/audio";
 import { hud } from "../ui/hud";
+import { getPlayerName } from "../ui/player";
 
 export interface SessionConfig {
   mode: "train" | "rush";
   laps: number;
   timeLimitS: number;
   record: boolean;          // TRAIN snima podatke za AI
-  ai: Driver | null;        // shadow AI auto (ili null ako još nije treniran)
+  ai: Driver | null;        // shadow AI auto (ili null: TRAIN se vozi sam)
+  intro?: string;           // poruka na startu (npr. RUSH: "AI SKILL 84% - CAN YOU BEAT IT?")
 }
 
 export interface SessionResult {
@@ -55,10 +57,15 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
 
     hud.show(cfg.mode, cfg.laps, !!ai);
     hud.setSoundMuted(isMuted());
+    hud.setDriver(getPlayerName());
     startDrivingSound();
+    playMusic(cfg.mode === "rush" ? "race" : "menu", true); // TRAIN: mirna muzika, RUSH: brža; tiše dok voziš
+    if (cfg.intro) hud.alert(cfg.intro, 3000, "info");
+    let recOn = 0; // TRAIN: koliko snimljenih trenutaka je bilo na stazi (CLEAN %)
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") finish(true);
+      else if (e.key.toLowerCase() === "r" && !e.repeat && countdown <= 0) finish(true, true); // R = reset trke
       else if (e.key.toLowerCase() === "m" && !e.repeat) {
         const nowMuted = toggleMute();
         hud.setSoundMuted(nowMuted);
@@ -79,6 +86,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       hud.setResetVisible(false);
       stopDrivingSound();
       hud.center("");
+      hud.tags(null);
       document.getElementById("hud-alert")?.classList.add("hidden");
       const run = rec ? rec.finish({
         mode: cfg.mode, durationMs: raceTime * 1000, progress: Math.max(0, player.progress),
@@ -93,7 +101,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
     function physicsStep() {
       // igrač
       if (step % DECISION_EVERY === 0) {
-        if (rec) rec.push(readSensors(player, track), pc, player.onTrack);
+        if (rec) { rec.push(readSensors(player, track), pc, player.onTrack); if (player.onTrack) recOn++; }
       }
       const previousPlayer = { x: player.x, y: player.y, heading: player.heading };
       stepCar(player, pc, track, dt);
@@ -114,7 +122,7 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
           if (aiLaps >= cfg.laps) {
             aiDone = (raceTime + dt) * 1000;
             // AI je stigao prvi: javi igraču, ali on svejedno završava svoj krug
-            if (lapTimes.length < cfg.laps) { hud.alert("YOU LOST TO THE AI!<br><small>FINISH YOUR LAP</small>"); beep(220, 0.25); setTimeout(() => beep(165, 0.35), 220); }
+            if (lapTimes.length < cfg.laps) { hud.alert("YOU LOST TO THE AI!<br><small>FINISH YOUR LAP</small>"); sfx.lose(); }
           }
         }
       }
@@ -122,9 +130,12 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
       step++;
       raceTime += dt;
       if (playerCrossedStart && player.progress >= lapTimes.length + 1) {
-        lapTimes.push((raceTime - lapStart) * 1000);
+        const lapMs = (raceTime - lapStart) * 1000;
+        const prevBest = lapTimes.length ? Math.min(...lapTimes) : Infinity;
+        lapTimes.push(lapMs);
+        hud.setBest(fmt(Math.min(prevBest, lapMs)), lapMs < prevBest && prevBest !== Infinity); // trepne kad oboriš svoj krug
         lapStart = raceTime;
-        beep(990, 0.1);
+        if (lapTimes.length < cfg.laps) sfx.lap();
         if (lapTimes.length < cfg.laps) hud.flash(`LAP ${lapTimes.length + 1}`);
       }
       if (lapTimes.length >= cfg.laps || raceTime >= cfg.timeLimitS) finish(false);
@@ -155,10 +166,18 @@ export function runSession(track: Track, renderer: Renderer, cfg: SessionConfig)
         ...(ai ? [{ car: ai, sprite: aiSprite, alpha: aiDead ? 0.25 : 0.6, smoke: false }] : []),
         { car: player, sprite: playerSprite, alpha: 1, smoke: true },
       ], now / 1000, fdt);
+      // RUSH: ime vozača iznad tvog broda i "AI" iznad AI broda
+      if (cfg.mode === "rush") {
+        const you = (getPlayerName() ?? "YOU").toUpperCase();
+        hud.tags([
+          { id: "you", x: player.x, y: player.y, text: you, cls: "you" },
+          ...(ai ? [{ id: "ai", x: ai.x, y: ai.y, text: "AI", cls: "ai" }] : []),
+        ]);
+      }
       hud.update({
         lap: Math.min(cfg.laps, lapTimes.length + 1), time: fmt(raceTime * 1000),
         speed: Math.round(player.speed), offTrack: !player.onTrack && countdown <= 0,
-        aiGap: ai ? player.progress - ai.progress : null, aiWon: aiDone !== null && lapTimes.length < cfg.laps, samples: rec?.count ?? null,
+        aiGap: ai ? player.progress - ai.progress : null, aiWon: aiDone !== null && lapTimes.length < cfg.laps, clean: rec ? Math.round((100 * recOn) / Math.max(1, rec.count)) : null,
       });
       if (!done) requestAnimationFrame(frame);
     }
